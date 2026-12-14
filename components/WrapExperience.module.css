@@ -1,0 +1,435 @@
+.frame {
+  width: 100%;
+  max-width: 430px;
+  margin-inline: auto;
+}
+
+.screen {
+  --accent: var(--wrap-accent, #f6339a);
+}
+
+.trailer {
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 85% 30%, color-mix(in srgb, var(--accent) 17%, transparent), transparent 65%),
+    radial-gradient(ellipse at 10% 100%, #38162d, transparent 56%),
+    #0e0d16;
+}
+
+.trailerStage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  isolation: isolate;
+}
+
+.trailerCopy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.trailerLabel {
+  margin-top: 1.25rem;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.trailerLines {
+  display: flex;
+  min-height: 21.25rem;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.trailerLine {
+  margin-bottom: 0.875rem;
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1.28;
+}
+
+.trailerLine em {
+  color: var(--accent);
+  font-style: normal;
+}
+
+.trailerFinal {
+  font-size: 2.375rem;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+}
+
+.trailerLines :global(.trailer-line.final.on) {
+  text-shadow: 0 0 20px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.trailerArt {
+  position: absolute;
+  z-index: -1;
+  inset: 12% 0 5%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.orbits {
+  position: relative;
+  display: grid;
+  width: min(100%, 31rem);
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle closest-side, transparent 0 13.4%,
+      color-mix(in srgb, var(--accent) 42%, transparent) 13.5% 13.85%, transparent 14% 17%),
+    radial-gradient(circle, color-mix(in srgb, var(--accent) 28%, #170f23), #1f122b 57%, transparent 71%);
+  box-shadow: 0 0 70px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.orbitSweep,
+.orbitDots {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.orbitSweep {
+  background: conic-gradient(from var(--orbit-start), transparent 54%, #f6339a58 70%,
+    color-mix(in srgb, var(--accent) 90%, white) 86%, transparent 88%);
+  mask-image: repeating-radial-gradient(circle closest-side, transparent 0 12.3%, #000 13.3% 14%, transparent 15% 17%);
+  animation: orbitTurn 10.2s linear both;
+}
+
+.orbitDots {
+  background:
+    radial-gradient(circle at 50% 7.6%, var(--accent) 0 3px, transparent 12px),
+    radial-gradient(circle at 25% 26.5%, #ff77c5 0 3px, transparent 10px),
+    radial-gradient(circle at 67% 64%, #ffaf6c 0 2px, transparent 9px);
+  animation: orbitTurn 10.2s linear reverse both;
+}
+
+.orbitMetric {
+  display: none;
+}
+
+.trailerControls {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 0.875rem;
+}
+
+.storyBig,
+.storyDetails {
+  overflow-wrap: anywhere;
+}
+
+.storyCounter {
+  display: none;
+}
+
+@media (min-width: 900px), (min-width: 560px) and (orientation: landscape) {
+  .frame {
+    max-width: 77rem;
+  }
+
+  .frame .screen {
+    padding-inline: clamp(1.15rem, 4vw, 3.2rem);
+  }
+
+  .trailerStage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+    gap: clamp(0.9rem, 4vw, 3rem);
+    align-items: center;
+    margin-block: 0.85rem;
+  }
+
+  .trailerLabel {
+    margin-top: 0;
+  }
+
+  .trailerLines {
+    min-height: 0;
+  }
+
+  .trailerLine {
+    font-size: clamp(1.125rem, 3vw, 2.625rem);
+  }
+
+  .trailerFinal {
+    font-size: clamp(1.625rem, 4.35vw, 4rem);
+  }
+
+  .trailerArt {
+    position: relative;
+    z-index: auto;
+    inset: auto;
+    aspect-ratio: 1.06;
+    padding: 8%;
+    border: 1px solid color-mix(in srgb, var(--accent) 38%, #21152d);
+    border-radius: 1.5rem;
+    background:
+      radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 72%),
+      linear-gradient(#ffffff0a 1px, transparent 1px),
+      linear-gradient(90deg, #ffffff0a 1px, transparent 1px),
+      #130f20;
+    background-size: auto, 24px 24px, 24px 24px, auto;
+    opacity: 1;
+  }
+
+  .orbitMetric {
+    z-index: 1;
+    display: grid;
+    justify-items: center;
+    width: 74%;
+    border-radius: 1rem;
+    padding: 0.55rem;
+    background: #120d21d9;
+    text-align: center;
+    animation: metricArrival 0.52s ease-out both;
+  }
+
+  .orbitMetric strong {
+    width: 100%;
+    color: var(--accent);
+    font-size: clamp(1.25rem, 4.1vw, 4.2rem);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.05em;
+    overflow-wrap: anywhere;
+  }
+
+  .orbitMetric span {
+    margin-top: 0.35rem;
+    color: #f8e9f8;
+    font-size: clamp(0.65rem, 1.35vw, 0.85rem);
+    font-weight: 750;
+    letter-spacing: 0.09em;
+    overflow-wrap: anywhere;
+    text-transform: uppercase;
+  }
+
+  .trailerControls {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .storyCounter {
+    display: inline;
+    color: #c9bbd2;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .storyScreen .storyStage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: stretch;
+    margin-top: clamp(0.75rem, 2vh, 1.5rem);
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, #271b35);
+    border-radius: 1.5rem;
+    background: #15111e;
+  }
+
+  .storyHeadline,
+  .storyDetails {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(1.15rem, 4vw, 3.2rem);
+  }
+
+  .storyHeadline {
+    background:
+      radial-gradient(ellipse at 18% 18%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 73%),
+      repeating-radial-gradient(circle at 115% 115%, transparent 0 44px, #ffffff17 45px 46px, transparent 47px 70px),
+      #21172d;
+  }
+
+  .storyHeadline .storyKicker {
+    margin-top: 0;
+    color: var(--accent);
+  }
+
+  .storyHeadline .storyBig {
+    font-size: clamp(2.05rem, 6vw, 5.2rem);
+    letter-spacing: -0.058em;
+  }
+
+  .storyDetails .storyTitle {
+    margin-top: 0;
+    font-size: clamp(1.15rem, 2.75vw, 2.3rem);
+  }
+
+  .storyDetails .storyBody {
+    font-size: clamp(0.9rem, 1.55vw, 1.2rem);
+  }
+
+  .storyFooter {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.55rem 1rem;
+    margin-top: 1rem;
+  }
+
+  .storyFooter .storyAudio,
+  .storyFooter .storyNav,
+  .storyFooter .storyHome {
+    margin-top: 0;
+  }
+
+  .storyFooter .storyHome {
+    grid-column: 2;
+    justify-self: end;
+    width: auto;
+  }
+
+  .rankingGrid,
+  .rankingActions,
+  .shareLayout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .rankingGrid {
+    margin-top: 1rem;
+  }
+
+  .rankingGrid .rankingList {
+    margin-top: 0;
+    border: 1px solid #332841;
+    border-radius: 1rem;
+    padding: 1rem;
+    background: #16111ee8;
+  }
+
+  .rankingActions {
+    align-items: stretch;
+    margin-top: 1.25rem;
+  }
+
+  .rankingActions .publishWrap,
+  .rankingActions .shareWrap {
+    display: flex;
+    flex-direction: column;
+    margin-top: 0;
+  }
+
+  .rankingActions .shareWrap {
+    justify-content: end;
+  }
+
+  .rankingActions .publishButton {
+    margin-top: auto;
+  }
+
+  .shareLayout {
+    align-items: start;
+    gap: clamp(1rem, 4vw, 3rem);
+  }
+
+  .sharePreview canvas {
+    width: auto;
+    max-width: 100%;
+    max-height: 65dvh;
+  }
+
+  .shareActions {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 560px) and (orientation: landscape) and (max-height: 520px) {
+  .frame .screen {
+    padding-block: 0.65rem;
+  }
+
+  .trailerStage {
+    margin-block: 0.35rem;
+  }
+
+  .trailerArt {
+    width: min(100%, 54dvh);
+    justify-self: center;
+  }
+
+  .trailerLines {
+    padding-block: 0.35rem;
+  }
+
+  .trailerLine {
+    margin-bottom: 0.3rem;
+    font-size: clamp(1rem, 2.4vw, 1.45rem);
+  }
+
+  .trailerFinal {
+    font-size: clamp(1.3rem, 3.5vw, 2.15rem);
+  }
+
+  .orbitMetric strong {
+    font-size: 1.7rem;
+  }
+
+  .trailerControls {
+    margin-top: 0.5rem;
+  }
+
+  .trailerControls .trailerVoice {
+    padding: 0.45rem;
+  }
+
+  .trailerControls .trailerSkip {
+    padding-block: 0.45rem;
+  }
+
+  .storyHeadline,
+  .storyDetails {
+    padding: 0.9rem;
+  }
+
+  .storyHeadline .storyBig {
+    font-size: clamp(1.8rem, 5.2vw, 3rem);
+  }
+
+  .storyFooter {
+    margin-top: 0.65rem;
+  }
+}
+
+@keyframes orbitTurn {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(280deg); }
+}
+
+@keyframes metricArrival {
+  from { opacity: 0; transform: translateY(0.35rem) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbitSweep,
+  .orbitDots,
+  .orbitMetric,
+  .trailerLines :global(.trailer-line.final.on),
+  .screen :is(:global(.animate-pop), :global(.animate-fade-up), :global(.animate-fade-up-delayed), :global(.animate-fade-up-delayed-2), :global(.roast-glow), :global(.trailer-line)) {
+    animation: none;
+    transition: none;
+  }
+}

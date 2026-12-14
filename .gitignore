@@ -1,0 +1,11 @@
+/node_modules/
+/.next/
+/out/
+/.netlify/
+/.vercel/
+/dev-wrapped-nextjs.zip
+*.tsbuildinfo
+*.log
+.DS_Store
+.env*
+!.env.example
