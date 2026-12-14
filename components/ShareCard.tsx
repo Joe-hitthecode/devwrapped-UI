@@ -64,7 +64,7 @@ export default function ShareCard({ profile, intensity, onBack }: ShareCardProps
   return (
     <div className={`${styles.screen} flex min-h-dvh flex-col px-5 pb-6 pt-6`}>
       <span className="inline-block self-start rounded-full bg-brand-lime px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-black">
-        Sample data
+        {profile.source ? 'Public GitHub data' : 'Sample data'}
       </span>
 
       <h2 className="mt-4 text-[34px] font-black leading-none">

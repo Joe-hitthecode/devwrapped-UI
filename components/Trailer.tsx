@@ -70,7 +70,7 @@ export default function Trailer({ profile, muted, onToggleMute, onDone }: Traile
     <div className={`${styles.screen} ${styles.trailer} flex min-h-dvh flex-col px-5 pb-6 pt-6`}>
       <div className="flex items-center justify-between">
         <span className="inline-block rounded-full bg-brand-lime px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-black">
-          Sample data
+          {profile.source ? 'Public GitHub data' : 'Sample data'}
         </span>
         <button
           onClick={onToggleMute}

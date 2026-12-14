@@ -6,19 +6,24 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   COUNTRY_BY_CODE,
   type GlobeDev,
-  type GlobeEntry,
-  computeStats,
+  entryToDev,
   flagEmoji,
-  withEntry,
 } from '@/lib/globe-data';
+import type { GlobeResponse } from '@/lib/devwrapped-api';
 import styles from './GlobeView.module.css';
 
 interface GlobeViewProps {
-  entry: GlobeEntry | null;
-  focusYou: boolean;
+  data: GlobeResponse | null;
+  loading: boolean;
+  error: string;
+  onRetry: () => void;
+  focusHandle?: string;
+  tokenFor: (handle: string) => string | null;
+  pinBusy: boolean;
+  pinError: string;
   onBack: () => void;
   onWrap: () => void;
-  onRemove: () => void;
+  onRemove: (handle: string) => void;
 }
 
 const DEFAULT_DISTANCE = 3.5;
@@ -145,7 +150,7 @@ const ATMOSPHERE_FRAGMENT = /* glsl */ `
   }
 `;
 
-export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }: GlobeViewProps) {
+export default function GlobeView({ data, loading, error, onRetry, focusHandle, tokenFor, pinBusy, pinError, onBack, onWrap, onRemove }: GlobeViewProps) {
   const reduced = usePrefersReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -163,14 +168,24 @@ export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }:
   const closeTimer = useRef(0);
   const statsRef = useRef<HTMLElement>(null);
 
-  const devs = useMemo(() => withEntry(entry), [entry]);
-  const stats = useMemo(() => computeStats(devs), [devs]);
-  const ranked = useMemo(() => [...devs].sort((a, b) => b.commits - a.commits), [devs]);
-  const rankOf = useMemo(() => new Map(ranked.map((dev, index) => [dev.id, index + 1])), [ranked]);
+  const devs = useMemo(() => (data?.devs ?? []).flatMap((entry) => {
+    const dev = entryToDev(entry, !!tokenFor(entry.handle));
+    return dev ? [dev] : [];
+  }), [data, tokenFor]);
+  const stats = data?.stats ?? { developers: 0, commits: 0, projects: 0, topCountry: null };
+  const countryTotals = (data?.countries ?? []).map((country) => ({
+    ...country,
+    code: country.country,
+    name: COUNTRY_BY_CODE[country.country]?.name ?? country.country,
+  }));
+  const leaderboard = data?.leaderboard ?? [];
+  const rankOf = new Map(leaderboard.map(({ handle, rank }) => [handle, rank]));
   const you = devs.find((dev) => dev.you);
   const selected = devs.find((dev) => dev.id === selectedId);
-  const topTen = ranked.slice(0, 10);
-  const youOutsideTop = you && (rankOf.get(you.id) ?? 0) > 10;
+  const focusDev = devs.find((dev) => dev.id === focusHandle);
+  const topTen = leaderboard.slice(0, 10);
+  const youRank = you ? rankOf.get(you.id) : undefined;
+  const youOutsideTop = youRank !== undefined && youRank > 10;
 
   const devsRef = useRef(devs);
   devsRef.current = devs;
@@ -351,7 +366,7 @@ export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }:
       let bestDistance = camera.position.length() < 1.9 ? 20 : 14;
       for (const [id, marker] of markers) {
         if (!marker.visible) continue;
-        const distance = Math.hypot(marker.x - x, marker.y - y) - (id === 'you' ? 8 : 0);
+        const distance = Math.hypot(marker.x - x, marker.y - y);
         if (distance < bestDistance) {
           bestDistance = distance;
           best = id;
@@ -499,10 +514,10 @@ export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }:
 
   // After adding a wrap, glide to the new pin once the globe has appeared.
   useEffect(() => {
-    if (!loaded || !focusYou || !you) return;
-    const timer = window.setTimeout(() => select('you'), reduced ? 100 : 3200);
+    if (!loaded || !focusDev) return;
+    const timer = window.setTimeout(() => select(focusDev.id), reduced ? 100 : 3200);
     return () => window.clearTimeout(timer);
-  }, [loaded, focusYou, you?.id, reduced, select]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loaded, focusDev, reduced, select]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -567,10 +582,10 @@ export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }:
     else void rootRef.current?.requestFullscreen?.().catch(() => {});
   };
 
-  const top = stats.topCountry;
+  const top = countryTotals.find((country) => country.code === stats.topCountry);
   const selectedCountry = selected ? COUNTRY_BY_CODE[selected.country] : undefined;
-  const share = selected ? (selected.commits / stats.commits) * 100 : 0;
-  const ticker = stats.countryTotals.slice(0, 14);
+  const share = selected && stats.commits ? (selected.commits / stats.commits) * 100 : 0;
+  const ticker = countryTotals.slice(0, 14);
 
   const tiles = [
     { label: 'Developers on the globe', value: stats.developers, hue: '#7AB8FF' },
@@ -624,14 +639,14 @@ export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }:
         <button type="button" className={styles.back} onClick={onBack}>
           <span aria-hidden="true">←</span> Back
         </button>
-        <p className={styles.eyebrow}><i aria-hidden="true" />Sample data · live spin</p>
+        <p className={styles.eyebrow}><i aria-hidden="true" />Global developer activity</p>
         <h1>
           <span className={styles.titleTop}>Dev Wrapped</span>
           <span className={styles.titleBottom}>Global</span>
         </h1>
       </header>
 
-      <section ref={statsRef} className={styles.stats} aria-label="Global totals">
+      {data && <section ref={statsRef} className={styles.stats} aria-label="Global totals">
         <div
           className={styles.tile}
           data-interactive="true"
@@ -651,10 +666,10 @@ export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }:
           </button>
           <div id="globe-devs-list" className={`${styles.dropdown} ${styles.dropLeft}`} hidden={openTile !== 'devs'}>
             <p className={styles.dropHead}>
-              <b>{num(stats.developers)}</b> developers across <b>{stats.countryTotals.length}</b> countries
+              <b>{num(stats.developers)}</b> developers across <b>{countryTotals.length}</b> countries
             </p>
             <ol className={styles.dropList}>
-              {ranked.map((dev, index) => {
+              {devs.map((dev) => {
                 const country = COUNTRY_BY_CODE[dev.country];
                 return (
                   <li key={dev.id}>
@@ -667,7 +682,7 @@ export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }:
                         select(dev.id);
                       }}
                     >
-                      <span className={styles.dropRank}>{index + 1}</span>
+                      <span className={styles.dropRank}>{rankOf.get(dev.id) ?? '—'}</span>
                       <span className={styles.dropAvatar}>{dev.initials}</span>
                       <span className={styles.dropName}>
                         {dev.name}{dev.you && <em>you</em>}
@@ -705,20 +720,20 @@ export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }:
           >
             <span className={styles.tileLabel}>Country with most commits</span>
             <strong>
-              <span className={styles.flag} aria-hidden="true">{flagEmoji(top.code)}</span>
-              {top.name}
+              {top && <span className={styles.flag} aria-hidden="true">{flagEmoji(top.code)}</span>}
+              {top?.name ?? '—'}
               <i className={styles.caret} aria-hidden="true" />
             </strong>
-            <small><CountUp value={top.commits} reduced={reduced} delay={900} /> commits · {top.developers} devs</small>
+            {top && <small><CountUp value={top.commits} reduced={reduced} delay={900} /> commits · {top.developers} devs</small>}
           </button>
           <div id="globe-country-list" className={`${styles.dropdown} ${styles.dropRight}`} hidden={openTile !== 'country'}>
             <p className={styles.dropHead}>Top 20 countries by commits · <b>2026</b></p>
             <ol className={styles.dropList}>
-              {stats.countryTotals.slice(0, 20).map((country, index) => (
+              {countryTotals.slice(0, 20).map((country, index) => (
                 <li key={country.code}>
                   <button
                     type="button"
-                    style={{ '--pin': '#FF9F43', '--fill': `${(country.commits / top.commits) * 100}%` } as CSSProperties}
+                    style={{ '--pin': '#FF9F43', '--fill': `${(country.commits / Math.max(1, top?.commits ?? 0)) * 100}%` } as CSSProperties}
                     onClick={() => flyToCountry(country.code)}
                   >
                     <span className={styles.dropRank}>{index + 1}</span>
@@ -735,9 +750,9 @@ export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }:
             </ol>
           </div>
         </div>
-      </section>
+      </section>}
 
-      <aside className={styles.board} data-open={boardOpen} aria-label="2026 commit leaderboard">
+      {data && <aside className={styles.board} data-open={boardOpen} aria-label="2026 commit leaderboard">
         <button
           type="button"
           className={styles.boardToggle}
@@ -752,44 +767,58 @@ export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }:
           <p>Most commits in <em>2026</em></p>
         </div>
         <ol className={styles.rows}>
-          {topTen.map((dev, index) => (
-            <li key={dev.id} style={{ '--i': index } as CSSProperties}>
-              <LeaderRow dev={dev} rank={index + 1} max={topTen[0].commits} active={dev.id === selectedId} onPick={() => select(dev.id)} />
-            </li>
-          ))}
+          {!topTen.length && <li>No developers have placed a pin yet.</li>}
+          {topTen.map((leader, index) => {
+            const pin = devs.find((dev) => dev.id === leader.handle);
+            return (
+              <li key={leader.handle} style={{ '--i': index } as CSSProperties}>
+                <LeaderRow dev={leader} pin={pin} max={topTen[0].commits} active={leader.handle === selectedId} onPick={() => select(leader.handle)} />
+              </li>
+            );
+          })}
           {you && youOutsideTop && (
             <>
               <li className={styles.gap} aria-hidden="true">· · ·</li>
               <li style={{ '--i': 10 } as CSSProperties}>
-                <LeaderRow dev={you} rank={rankOf.get(you.id) ?? 0} max={topTen[0].commits} active={you.id === selectedId} onPick={() => select(you.id)} />
+                <LeaderRow dev={{ ...you, rank: youRank }} pin={you} max={topTen[0]?.commits ?? 0} active={you.id === selectedId} onPick={() => select(you.id)} />
               </li>
             </>
           )}
         </ol>
-      </aside>
+      </aside>}
 
       <div className={styles.dock}>
+        {error && (
+          <section className={`${styles.card} ${styles.invite}`} role="alert">
+            <div className={styles.cardBody}>
+              <p className={styles.cardMeta}>{error}</p>
+              <button type="button" className={styles.cta} onClick={onRetry}>Try again</button>
+            </div>
+          </section>
+        )}
+        {loading && !data && loaded && !error && <p className={styles.card} role="status">Loading globe pins…</p>}
         {selected ? (
           <section className={styles.card} key={selected.id} style={{ '--pin': selected.color } as CSSProperties}>
             <button type="button" className={styles.cardClose} aria-label="Close profile" onClick={() => select(null)}>×</button>
             <span className={styles.cardAvatar}>{selected.initials}</span>
             <div className={styles.cardBody}>
-              <p className={styles.cardRank}>#{rankOf.get(selected.id)} in the world</p>
+              {rankOf.has(selected.id) && <p className={styles.cardRank}>#{rankOf.get(selected.id)} in the world</p>}
               <h3>{selected.name}{selected.you && <em>you</em>}</h3>
               <p className={styles.cardMeta}>
-                @{selected.handle} · {selectedCountry && `${flagEmoji(selectedCountry.code)} ${selectedCountry.name}`}
+                @{selected.handle} · {selectedCountry ? `${flagEmoji(selectedCountry.code)} ${selectedCountry.name}` : selected.country}
               </p>
               <dl>
                 <div><dt>Commits</dt><dd>{num(selected.commits)}</dd></div>
                 <div><dt>Projects</dt><dd>{selected.repos}</dd></div>
-                <div><dt>Of global</dt><dd>{share < 0.1 ? '<0.1' : share.toFixed(1)}%</dd></div>
+                <div><dt>Of global</dt><dd>{share > 0 && share < 0.1 ? '<0.1' : share.toFixed(1)}%</dd></div>
               </dl>
               {selected.you && (
-                <button type="button" className={styles.linkButton} onClick={onRemove}>Remove me from the globe</button>
+                <button type="button" className={styles.linkButton} disabled={pinBusy} onClick={() => onRemove(selected.handle)}>{pinBusy ? 'Removing…' : 'Remove me from the globe'}</button>
               )}
+              {pinError && <p className={styles.cardMeta} role="alert">{pinError}</p>}
             </div>
           </section>
-        ) : !you ? (
+        ) : data && !you && !error ? (
           <section className={`${styles.card} ${styles.invite}`}>
             <div className={styles.cardBody}>
               <p className={styles.cardRank}>Your pin is missing</p>
@@ -845,22 +874,30 @@ export default function GlobeView({ entry, focusYou, onBack, onWrap, onRemove }:
   );
 }
 
-function LeaderRow({ dev, rank, max, active, onPick }: { dev: GlobeDev; rank: number; max: number; active: boolean; onPick: () => void }) {
+function LeaderRow({ dev, pin, max, active, onPick }: {
+  dev: GlobeResponse['leaderboard'][number];
+  pin?: GlobeDev;
+  max: number;
+  active: boolean;
+  onPick: () => void;
+}) {
+  const { rank } = dev;
   const country = COUNTRY_BY_CODE[dev.country];
   return (
     <button
       type="button"
       className={styles.row}
       data-active={active}
-      data-you={!!dev.you}
+      data-you={!!pin?.you}
       data-podium={rank <= 3}
       onClick={onPick}
-      style={{ '--pin': dev.color, '--fill': `${Math.max(6, (dev.commits / max) * 100)}%` } as CSSProperties}
+      disabled={!pin}
+      style={{ '--pin': pin?.color ?? '#7AB8FF', '--fill': `${Math.max(6, (dev.commits / Math.max(1, max)) * 100)}%` } as CSSProperties}
     >
       <span className={styles.rank}>{rank}</span>
-      <span className={styles.rowAvatar}>{dev.initials}</span>
+      <span className={styles.rowAvatar}>{pin?.initials ?? dev.name.slice(0, 2).toUpperCase()}</span>
       <span className={styles.rowText}>
-        <strong>{dev.name}{dev.you && <em>you</em>}</strong>
+        <strong>{dev.name}{pin?.you && <em>you</em>}</strong>
         <small>{country && `${flagEmoji(country.code)} ${country.name}`}</small>
       </span>
       <span className={styles.rowCommits}>{num(dev.commits)}</span>

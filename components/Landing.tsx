@@ -5,19 +5,21 @@ import { DEVS, FEATURED_KEYS, fmt, type FeedPerson } from '@/lib/sample-data';
 
 interface LandingProps {
   feed: (FeedPerson & { you?: boolean })[];
+  feedLoading: boolean;
+  feedError: string;
+  onRetryFeed: () => void;
   onWrap: (key: string, customName?: string) => void;
+  onGitHubWrap: (username: string) => void;
+  githubLoading: boolean;
+  githubError: string;
   onOpenReels: (index: number) => void;
   onOpenPodcast: () => void;
   onOpenGlobe: () => void;
   onToggleTheme: () => void;
 }
 
-export default function Landing({ feed, onWrap, onOpenReels, onOpenPodcast, onOpenGlobe, onToggleTheme }: LandingProps) {
+export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onWrap, onGitHubWrap, githubLoading, githubError, onOpenReels, onOpenPodcast, onOpenGlobe, onToggleTheme }: LandingProps) {
   const [name, setName] = useState('');
-
-  const go = () => {
-    onWrap('you', name.trim() || undefined);
-  };
 
   return (
     <div className="landing-content flex min-h-dvh flex-col px-5 pb-6 pt-6 md:min-h-0 md:px-7 md:pb-5 md:pt-4">
@@ -48,23 +50,32 @@ export default function Landing({ feed, onWrap, onOpenReels, onOpenPodcast, onOp
           Your year in code, told back to you. Then roasted by an AI host.
         </p>
 
-        <div className="landing-wrap-entry mt-5 flex flex-col gap-2.5 md:mt-4 md:flex-row">
+        <form
+          className="landing-wrap-entry mt-5 flex flex-col gap-2.5 md:mt-4 md:flex-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onGitHubWrap(name.trim());
+          }}
+          aria-busy={githubLoading}
+        >
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') go();
-            }}
+            aria-label="GitHub username"
+            autoCapitalize="none"
+            required
             placeholder="Type a GitHub username"
             className="landing-surface w-full rounded-xl border px-4 py-3 text-base md:min-w-0 md:flex-1"
           />
           <button
-            onClick={go}
+            type="submit"
+            disabled={githubLoading}
             className="btn-primary landing-primary w-full rounded-xl py-3.5 text-base font-extrabold text-white active:scale-[0.98] md:w-auto md:shrink-0 md:px-8"
           >
-            Wrap my year
+            {githubLoading ? 'Loading GitHub…' : 'Wrap my year'}
           </button>
-        </div>
+        </form>
+        {githubError && <p className="landing-muted mt-2 text-sm font-semibold" role="alert">{githubError}</p>}
       </div>
 
       <div className="flex flex-col">
@@ -110,47 +121,59 @@ export default function Landing({ feed, onWrap, onOpenReels, onOpenPodcast, onOp
         <p className="landing-section-label landing-muted mt-6 font-bold uppercase md:mt-4">
           The wrap feed<span className="md:hidden"></span>
         </p>
-        <div className="landing-feed-marquee -mx-5 mt-2.5 overflow-hidden px-0 pb-3 md:mx-0 md:pb-1">
-          <div className="landing-feed-track flex w-max gap-2.5">
-            {[0, 1].map((copy) =>
-              feed.map((f, idx) => (
-                <button
-                  key={`${copy}-${f.name}-${idx}`}
-                  onClick={() => onOpenReels(idx)}
-                  tabIndex={copy === 1 ? -1 : 0}
-                  aria-hidden={copy === 1 ? true : undefined}
-                  className="landing-feed-card landing-surface w-[168px] shrink-0 rounded-2xl border p-3.5 text-left active:scale-[0.97] md:w-[190px] md:p-3"
-                >
-                  <span
-                    className="landing-feed-avatar mb-2.5 flex h-[38px] w-[38px] items-center justify-center rounded-full text-sm font-black text-black"
-                    style={{ background: f.color }}
+        {feedError && (
+          <p className="landing-muted mt-2 text-sm" role="alert">
+            {feedError} <button type="button" className="font-bold underline" onClick={onRetryFeed}>Try again</button>
+          </p>
+        )}
+        {feedLoading && !feed.length && <p className="landing-muted mt-2 text-sm" role="status">Loading published wraps…</p>}
+        {!feedLoading && !feedError && !feed.length && (
+          <p className="landing-muted mt-2 text-sm" role="status">No wraps have been published yet.</p>
+        )}
+        {feed.length > 0 && (
+          <div className="landing-feed-marquee -mx-5 mt-2.5 overflow-hidden px-0 pb-3 md:mx-0 md:pb-1">
+            <div className="landing-feed-track flex w-max gap-2.5">
+              {[0, 1].map((copy) =>
+                feed.map((f, idx) => (
+                  <button
+                    key={`${copy}-${f.name}-${idx}`}
+                    onClick={() => onOpenReels(idx)}
+                    tabIndex={copy === 1 ? -1 : 0}
+                    aria-hidden={copy === 1 ? true : undefined}
+                    className="landing-feed-card landing-surface w-[168px] shrink-0 rounded-2xl border p-3.5 text-left active:scale-[0.97] md:w-[190px] md:p-3"
                   >
-                    {f.initials}
-                  </span>
-                  <span className="block min-w-0">
-                    <span className="landing-feed-name block truncate font-extrabold">{f.name}</span>
-                    <span className="landing-feed-metric landing-muted mt-0.5 block">
-                      {fmt(f.commits)} commits
+                    <span
+                      className="landing-feed-avatar mb-2.5 flex h-[38px] w-[38px] items-center justify-center rounded-full text-sm font-black text-black"
+                      style={{ background: f.color }}
+                    >
+                      {f.initials}
                     </span>
-                  </span>
-                  {f.you ? (
-                    <span className="landing-feed-badge mt-2 inline-block rounded-full bg-brand-lime px-2 py-0.5 text-[11px] font-extrabold text-black">
-                      YOU
+                    <span className="block min-w-0">
+                      <span className="landing-feed-name block truncate font-extrabold">{f.name}</span>
+                      <span className="landing-feed-metric landing-muted mt-0.5 block">
+                        {fmt(f.commits)} commits
+                      </span>
                     </span>
-                  ) : (
-                    <span className="landing-feed-badge landing-persona mt-2 inline-block rounded-full border px-2 py-0.5 text-[11px] font-extrabold">
-                      {f.persona}
-                    </span>
-                  )}
-                </button>
-              )),
-            )}
+                    {f.you ? (
+                      <span className="landing-feed-badge mt-2 inline-block rounded-full bg-brand-lime px-2 py-0.5 text-[11px] font-extrabold text-black">
+                        YOU
+                      </span>
+                    ) : (
+                      <span className="landing-feed-badge landing-persona mt-2 inline-block rounded-full border px-2 py-0.5 text-[11px] font-extrabold">
+                        {f.persona}
+                      </span>
+                    )}
+                  </button>
+                )),
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         <button
           onClick={() => onOpenReels(0)}
-          className="btn-feed mt-1 w-full rounded-xl py-3.5 text-[15px] font-extrabold text-black active:scale-[0.98] md:mt-2 md:py-2.5"
+          disabled={!feed.length}
+          className="btn-feed mt-1 w-full disabled:opacity-50 rounded-xl py-3.5 text-[15px] font-extrabold text-black active:scale-[0.98] md:mt-2 md:py-2.5"
         >
           Watch the feed full-screen
         </button>

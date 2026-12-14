@@ -11,7 +11,7 @@ interface ReelsProps {
   muted: boolean;
   onToggleMute: () => void;
   onClose: () => void;
-  onFullWrap: (person: FeedPerson) => void;
+  onFullWrap: (person: FeedPerson & { you?: boolean }) => void;
 }
 
 export default function Reels({
@@ -183,7 +183,7 @@ export default function Reels({
           onClick={() => onFullWrap(person)}
           className="btn-primary w-full rounded-xl py-3.5 text-base font-extrabold text-white active:scale-[0.98] md:w-auto md:px-12"
         >
-          Watch their full wrap
+          {person.you ? 'Watch my full wrap' : 'Wrap my year'}
         </button>
         <p className="mt-2.5 text-xs text-neutral-400">
           {ri + 1} / {n}

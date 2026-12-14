@@ -2,12 +2,13 @@
 
 A year-in-review app for GitHub users, built for Netlify Unwrapped Track 2
 (year in review). Next.js 15 App Router, TypeScript, Tailwind CSS, static
-export. No backend yet: every number on screen is sample data.
+export backed by the Dev Wrapped API. Featured profiles
+use sample data.
 
 ## Run it
 
 ```bash
-npm install
+npm ci
 npm run dev        # http://localhost:3000
 ```
 
@@ -17,10 +18,28 @@ Production static build (what Netlify serves):
 npm run build      # output lands in out/
 ```
 
+## Netlify configuration
+
+Set `NEXT_PUBLIC_BACKEND_URL` in the frontend Netlify site's Builds scope
+to your API origin, such as `https://devwrapp.netlify.app`, before deploying.
+For local development, copy `.env.example` to `.env.local` and fill in the URL.
+
+Set `FRONTEND_ORIGIN` on the backend Netlify project to the frontend's exact
+origin, such as `https://devwrapui.netlify.app`. Browser requests from a different
+origin, including localhost or a deploy preview, need CORS support from the
+configured backend. Keep `GITHUB_TOKEN` and database credentials in the
+backend project.
+
+A username submission fetches the GitHub wrap and then requests narration.
+The default narration stays visible if the narration request fails. Publishing
+adds the wrap to the public feed and saves an owner token in the current
+browser. Publishing again replaces that token. The token authorizes adding,
+moving, and removing a pin for that wrap.
+
 ## The flow
 
 Landing → trailer → 12 story cards → Top 5s → share card. The wrap feed on
-the landing page also opens a full-screen vertical reels mode.
+the landing page opens full-screen reels.
 
 - Landing: type a GitHub username, or tap a famous dev (Torvalds, Sindre
   Sorhus, Dan Abramov, Evan You) or a feed card. No login needed in the
@@ -31,7 +50,7 @@ the landing page also opens a full-screen vertical reels mode.
   keys, or Back/Next. Listen reads each card aloud. The roast card has
   gentle / honest / savage pills.
 - Top 5s: top repos, top languages, top contributions, most forked.
-- Publish: adds your wrap to the landing feed with a YOU tag.
+- Publish: adds your GitHub wrap to the public feed. Published wraps can place a pin on the global leaderboard.
 - Share card: renders a 1080x1350 portrait and a 1080x1080 square card on
   canvas. Download PNG, share on Facebook, or copy the caption for Instagram
   (Instagram has no web share).
@@ -41,21 +60,9 @@ the landing page also opens a full-screen vertical reels mode.
   selects Unmute music. The trailer, cards, and reels use music generated
   live with the Web Audio API.
 
-## Where the backend goes
+## Code
 
-- `lib/sample-data.ts` — all mock data. Swap `resolveProfile` for a real
-  fetch against the GitHub API (public data needs no login; private repos
-  need GitHub OAuth). The `DevProfile` type is the shape the backend should
-  return.
-- `lib/music.ts` — the `VIBES` table maps each persona to a lofi vibe. The
-  real app swaps the generated loops for licensed lofi tracks, one per vibe.
-  The trailer score stays generated, or swap it for a licensed trailer track.
-- Story text and roasts currently come from `DevProfile`. The real app
-  generates them through the Netlify AI Gateway.
-- Published wraps currently live in React state only. The real app stores
-  them in the Netlify Database so the feed and leaderboard persist.
-- `components/ShareCard.tsx` draws the card on canvas. Nothing to change
-  unless the design changes.
-- The Constellation graph view was described during design but is out of
-  scope for this prototype. It belongs on the landing page as a second tab
-  next to the feed.
+- `lib/devwrapped-api.ts` contains the live API client and owner token storage.
+- `lib/sample-data.ts` contains the featured demo profiles and shared display types.
+- `lib/globe-data.ts` contains country coordinates and derives map pins from country codes.
+- `components/ShareCard.tsx` draws the share card on canvas.

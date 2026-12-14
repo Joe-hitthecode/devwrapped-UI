@@ -8,12 +8,9 @@
 // The landing has its own music control. The trailer score and the lofi vibe
 // for cards and reels share a mute setting.
 //
-// No backend, no auth, no real GitHub fetching. All data is sample data in
-// lib/sample-data.ts. The backend (GitHub API + Netlify AI Gateway +
-// Netlify Database) gets wired up later.
 // ---------------------------------------------------------------------------
 
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Landing from '@/components/Landing';
 import LandingBackground from '@/components/LandingBackground';
@@ -24,18 +21,31 @@ import TopFives from '@/components/TopFives';
 import Reels from '@/components/Reels';
 import Podcast from '@/components/Podcast';
 import ShareCard from '@/components/ShareCard';
-import { type GlobeEntry, loadGlobeEntry, saveGlobeEntry } from '@/lib/globe-data';
 
 const GlobeView = dynamic(() => import('@/components/GlobeView'), { ssr: false });
 import wrapStyles from '@/components/WrapExperience.module.css';
 import {
-  FEED_PEOPLE,
   resolveProfile,
+  type DevProfile,
   type FeedPerson,
   type RoastIntensity,
 } from '@/lib/sample-data';
 import { music, vibeForPersona } from '@/lib/music';
 import { stopSpeak } from '@/lib/speech';
+import {
+  ApiError,
+  apiMessage,
+  deleteGlobeEntry,
+  fetchFeed,
+  fetchGlobe,
+  fetchNarration,
+  fetchProfile,
+  loadOwnerToken,
+  publishWrap,
+  putGlobeEntry,
+  storeOwnerToken,
+  type GlobeResponse,
+} from '@/lib/devwrapped-api';
 
 type View = 'landing' | 'trailer' | 'cards' | 'top5' | 'share' | 'reels' | 'podcast' | 'globe';
 type LandingTheme = 'system' | 'light' | 'dark';
@@ -48,22 +58,96 @@ export default function Home() {
   const [profileKey, setProfileKey] = useState('you');
   const [customName, setCustomName] = useState('');
   const [profileAccent, setProfileAccent] = useState<string>();
+  const [liveProfile, setLiveProfile] = useState<DevProfile | null>(null);
+  const [githubLoading, setGitHubLoading] = useState(false);
+  const [githubError, setGitHubError] = useState('');
+  const githubRequest = useRef<AbortController | null>(null);
   const [cardIndex, setCardIndex] = useState(0);
   const [intensity, setIntensity] = useState<RoastIntensity>('honest');
   const [muted, setMuted] = useState(false);
   const [landingMusicMuted, setLandingMusicMuted] = useState(false);
   const [landingSong, setLandingSong] = useState<ThemeSong>('slow-experience');
   const [landingTheme, setLandingTheme] = useState<LandingTheme>('system');
-  const [published, setPublished] = useState(false);
+  const [publishedWrap, setPublishedWrap] = useState<{ profile: DevProfile; defaultLine: string } | null>(null);
+  const defaultLine = useRef('');
+  const [feed, setFeed] = useState<FeedItem[]>([]);
+  const [feedLoading, setFeedLoading] = useState(true);
+  const [feedError, setFeedError] = useState('');
+  const feedRequest = useRef<AbortController | null>(null);
   const [reelIdx, setReelIdx] = useState(0);
-  const [globeEntry, setGlobeEntry] = useState<GlobeEntry | null>(null);
-  const [focusYou, setFocusYou] = useState(false);
+  const [reelFeed, setReelFeed] = useState<FeedItem[]>([]);
+  const [globe, setGlobe] = useState<GlobeResponse | null>(null);
+  const [globeLoading, setGlobeLoading] = useState(true);
+  const [globeError, setGlobeError] = useState('');
+  const globeRequest = useRef<AbortController | null>(null);
+  const [focusHandle, setFocusHandle] = useState<string>();
+  const [sessionTokens, setSessionTokens] = useState<Record<string, string | null>>({});
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinError, setPinError] = useState('');
   const returnToPodcastButton = useRef(false);
   const returnToGlobeButton = useRef(false);
 
-  useEffect(() => {
-    setGlobeEntry(loadGlobeEntry());
+  const refreshFeed = useCallback(async () => {
+    feedRequest.current?.abort();
+    const request = new AbortController();
+    feedRequest.current = request;
+    setFeedLoading(true);
+    setFeedError('');
+    try {
+      const data = await fetchFeed(AbortSignal.any([request.signal, AbortSignal.timeout(25000)]));
+      if (!request.signal.aborted) setFeed(data);
+    } catch (error) {
+      if (!request.signal.aborted) setFeedError(apiMessage(error, 'Could not load the wrap feed.'));
+    } finally {
+      if (feedRequest.current === request) setFeedLoading(false);
+    }
   }, []);
+
+  const refreshGlobe = useCallback(async () => {
+    globeRequest.current?.abort();
+    const request = new AbortController();
+    globeRequest.current = request;
+    setGlobeLoading(true);
+    setGlobeError('');
+    try {
+      const data = await fetchGlobe(AbortSignal.any([request.signal, AbortSignal.timeout(25000)]));
+      if (!request.signal.aborted) setGlobe(data);
+    } catch (error) {
+      if (!request.signal.aborted) setGlobeError(apiMessage(error, 'Could not load the globe.'));
+    } finally {
+      if (globeRequest.current === request) {
+        globeRequest.current = null;
+        setGlobeLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshFeed();
+    return () => {
+      feedRequest.current?.abort();
+      globeRequest.current?.abort();
+      githubRequest.current?.abort();
+    };
+  }, [refreshFeed]);
+
+  const tokenFor = useCallback((handle: string) => {
+    const key = handle.toLowerCase();
+    return Object.hasOwn(sessionTokens, key) ? sessionTokens[key] : loadOwnerToken(key);
+  }, [sessionTokens]);
+
+  const rememberToken = (handle: string, token: string | null) => {
+    const key = handle.toLowerCase();
+    const stored = storeOwnerToken(key, token);
+    setSessionTokens((current) => {
+      const next = { ...current };
+      if (stored) delete next[key];
+      else next[key] = token;
+      return next;
+    });
+  };
 
   useEffect(() => {
     try {
@@ -75,27 +159,30 @@ export default function Home() {
   }, []);
 
   const profile = useMemo(() => {
+    if (liveProfile) return liveProfile;
     const resolved = resolveProfile(profileKey, customName);
     return profileAccent ? { ...resolved, color: profileAccent } : resolved;
-  }, [profileKey, customName, profileAccent]);
+  }, [profileKey, customName, profileAccent, liveProfile]);
 
-  const feed: FeedItem[] = useMemo(() => {
-    if (!published) return FEED_PEOPLE;
-    return [
-      {
-        name: profile.name,
-        initials: profile.initials,
-        color: profile.color,
-        commits: profile.commits,
-        persona: profile.persona,
-        topRepo: profile.topRepo,
-        topLang: profile.topLang,
-        line: profile.personaLine,
-        you: true,
-      },
-      ...FEED_PEOPLE,
-    ];
-  }, [published, profile]);
+  const visibleFeed = useMemo(() => {
+    if (!publishedWrap) return feed;
+    const { profile: published, defaultLine: line } = publishedWrap;
+    const matches = feed.filter((item) => item.name === published.name && item.initials === published.initials &&
+      item.commits === published.commits && item.color === published.color &&
+      item.persona === published.persona && item.topRepo === published.topRepo &&
+      item.topLang === published.topLang && item.line === line);
+    if (matches.length !== 1) return feed;
+    return feed.map((item) => item === matches[0] ? { ...item, you: true } : item);
+  }, [feed, publishedWrap]);
+
+  const liveHandle = liveProfile?.handle;
+  const globeCountry = liveHandle ? globe?.devs.find((dev) => dev.handle === liveHandle)?.country : undefined;
+  const hasToken = !!liveHandle && !!tokenFor(liveHandle);
+  const published = hasToken || (!!liveHandle && publishedWrap?.profile.handle === liveHandle);
+
+  useEffect(() => {
+    if (view === 'top5' && liveHandle && !globeRequest.current) void refreshGlobe();
+  }, [view, liveHandle, refreshGlobe]);
 
   // Music orchestration. Browsers need one tap before audio can start; every
   // entry into these views follows a tap, so playback starts right away.
@@ -108,13 +195,13 @@ export default function Home() {
       music.startTrailer();
     } else if (view === 'cards') {
       music.startLofi(vibeForPersona(profile.persona));
-    } else if (view === 'reels') {
-      const person = feed[reelIdx % feed.length];
+    } else if (view === 'reels' && reelFeed.length) {
+      const person = reelFeed[reelIdx % reelFeed.length];
       music.startLofi(vibeForPersona(person.persona));
     } else {
       music.stop();
     }
-  }, [view, muted, profile.persona, reelIdx, feed]);
+  }, [view, muted, profile.persona, reelIdx, reelFeed]);
 
   // Never let a voice read leak across screens.
   useEffect(() => {
@@ -141,29 +228,97 @@ export default function Home() {
     }
   }, [view]);
 
-  const addToGlobe = (country: string) => {
-    const entry: GlobeEntry = {
-      country,
-      name: profile.name,
-      handle: profile.handle,
-      initials: profile.initials,
-      color: profile.color,
-      commits: profile.commits,
-      repos: profile.repos,
-    };
-    setGlobeEntry(entry);
-    saveGlobeEntry(entry);
-    setFocusYou(true);
+  const openGlobe = (handle?: string) => {
+    setFocusHandle(handle);
+    setPinError('');
     setView('globe');
+    void refreshGlobe();
   };
 
-  const removeFromGlobe = () => {
-    setGlobeEntry(null);
-    saveGlobeEntry(null);
-    setFocusYou(false);
+  const publish = async () => {
+    if (!liveProfile || publishing || pinBusy) return;
+    const current = liveProfile;
+    const line = defaultLine.current;
+    setPublishing(true);
+    setPublishError('');
+    try {
+      const { ownerToken } = await publishWrap(current.handle);
+      rememberToken(current.handle, ownerToken);
+      setPublishedWrap({ profile: current, defaultLine: line });
+      setPinError('');
+      void refreshFeed();
+      void refreshGlobe();
+    } catch (error) {
+      setPublishError(apiMessage(error, 'Could not publish your wrap. Try again.'));
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const pinFailure = (handle: string, token: string, error: unknown) => {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      if (tokenFor(handle) === token) {
+        rememberToken(handle, null);
+        setPinError('Your pin access has expired. Open this wrap and publish it again to manage its pin.');
+      } else {
+        setPinError('Your pin access changed. Try again.');
+      }
+    } else {
+      setPinError(apiMessage(error, 'Could not update your pin. Try again.'));
+    }
+  };
+
+  const addToGlobe = async (country: string) => {
+    if (!liveHandle || pinBusy || publishing) return;
+    const token = tokenFor(liveHandle);
+    if (!token) {
+      setPinError('Publish your wrap to manage its globe pin.');
+      return;
+    }
+    setPinBusy(true);
+    setPinError('');
+    try {
+      const pin = await putGlobeEntry(liveHandle, country, token);
+      setFocusHandle(pin.handle);
+      setView('globe');
+      void refreshGlobe();
+    } catch (error) {
+      pinFailure(liveHandle, token, error);
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const removeFromGlobe = async (handle: string) => {
+    if (pinBusy || publishing) return;
+    const token = tokenFor(handle);
+    if (!token) {
+      setPinError('Publish this wrap to manage its globe pin.');
+      return;
+    }
+    setPinBusy(true);
+    setPinError('');
+    try {
+      await deleteGlobeEntry(handle, token);
+      setFocusHandle(undefined);
+      void refreshGlobe();
+    } catch (error) {
+      pinFailure(handle, token, error);
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const cancelProfileRequest = () => {
+    githubRequest.current?.abort();
+    githubRequest.current = null;
+    setGitHubLoading(false);
+    setGitHubError('');
   };
 
   const startWrap = (key: string, name?: string, accent?: string) => {
+    cancelProfileRequest();
+    setLiveProfile(null);
     setProfileKey(key);
     setCustomName(name ?? '');
     setProfileAccent(accent);
@@ -171,12 +326,55 @@ export default function Home() {
     setView('trailer');
   };
 
+  const startGitHubWrap = async (username: string) => {
+    cancelProfileRequest();
+    const request = new AbortController();
+    githubRequest.current = request;
+    setGitHubLoading(true);
+    setPublishError('');
+    setPinError('');
+    try {
+      const data = await fetchProfile(username, AbortSignal.any([request.signal, AbortSignal.timeout(30000)]));
+      if (request.signal.aborted) return;
+      defaultLine.current = data.personaLine;
+      setLiveProfile({ ...data, source: 'github' });
+      setGitHubLoading(false);
+      setCardIndex(0);
+      setView('trailer');
+
+      try {
+        const narration = await fetchNarration(data.handle, AbortSignal.any([request.signal, AbortSignal.timeout(25000)]));
+        if (!request.signal.aborted) {
+          setLiveProfile((current) => current?.handle === data.handle ? { ...current, ...narration } : current);
+        }
+      } catch {
+        // The profile already contains default narration.
+      }
+    } catch (error) {
+      if (!request.signal.aborted) {
+        const missing = error instanceof ApiError && (error.status === 404 ||
+          (error.status === 502 && /could not resolve to a user/i.test(error.message)));
+        setGitHubError(missing ? 'That GitHub profile could not be found. Check the username and try again.'
+          : apiMessage(error, 'Could not load the GitHub wrap. Try again.'));
+      }
+    } finally {
+      if (githubRequest.current === request) {
+        githubRequest.current = null;
+        setGitHubLoading(false);
+      }
+    }
+  };
+
   const openReels = (idx: number) => {
+    if (!visibleFeed.length) return;
+    cancelProfileRequest();
+    setReelFeed(visibleFeed);
     setReelIdx(idx);
     setView('reels');
   };
 
   const goHome = () => {
+    cancelProfileRequest();
     setView('landing');
     setCardIndex(0);
   };
@@ -206,13 +404,22 @@ export default function Home() {
         <LandingBackground />
         <div className="landing-frame relative mx-auto w-full max-w-[var(--landing-width)] md:border-x md:border-[var(--landing-divider)]">
           <Landing
-            feed={feed}
+            feed={visibleFeed}
+            feedLoading={feedLoading}
+            feedError={feedError}
+            onRetryFeed={refreshFeed}
             onWrap={startWrap}
+            onGitHubWrap={startGitHubWrap}
+            githubLoading={githubLoading}
+            githubError={githubError}
             onOpenReels={openReels}
-            onOpenPodcast={() => setView('podcast')}
+            onOpenPodcast={() => {
+              cancelProfileRequest();
+              setView('podcast');
+            }}
             onOpenGlobe={() => {
-              setFocusYou(false);
-              setView('globe');
+              cancelProfileRequest();
+              openGlobe();
             }}
             onToggleTheme={toggleLandingTheme}
           />
@@ -224,13 +431,19 @@ export default function Home() {
   if (view === 'globe') {
     return (
       <GlobeView
-        entry={globeEntry}
-        focusYou={focusYou}
+        data={globe}
+        loading={globeLoading}
+        error={globeError}
+        onRetry={() => refreshGlobe()}
+        focusHandle={focusHandle}
+        tokenFor={tokenFor}
+        pinBusy={pinBusy || publishing}
+        pinError={pinError}
         onBack={() => {
           returnToGlobeButton.current = true;
           goHome();
         }}
-        onWrap={() => startWrap('you')}
+        onWrap={goHome}
         onRemove={removeFromGlobe}
       />
     );
@@ -248,13 +461,22 @@ export default function Home() {
   if (view === 'reels') {
     return (
       <Reels
-        feed={feed}
+        feed={reelFeed}
         index={reelIdx}
         onIndexChange={setReelIdx}
         muted={muted}
         onToggleMute={() => setMuted((m) => !m)}
         onClose={goHome}
-        onFullWrap={(person) => startWrap('you', person.name, person.color)}
+        onFullWrap={(person) => {
+          if (person.you && publishedWrap) {
+            setLiveProfile(publishedWrap.profile);
+            defaultLine.current = publishedWrap.defaultLine;
+            setCardIndex(0);
+            setView('trailer');
+          } else {
+            goHome();
+          }
+        }}
       />
     );
   }
@@ -288,13 +510,15 @@ export default function Home() {
           <TopFives
             profile={profile}
             published={published}
-            onPublish={() => setPublished(true)}
-            globeCountry={globeEntry?.country}
+            publishing={publishing}
+            publishError={publishError}
+            onPublish={publish}
+            globeCountry={globeCountry}
+            hasToken={hasToken}
+            pinBusy={pinBusy}
+            pinError={pinError}
             onAddToGlobe={addToGlobe}
-            onOpenGlobe={() => {
-              setFocusYou(true);
-              setView('globe');
-            }}
+            onOpenGlobe={() => openGlobe(liveHandle)}
             onReplay={() => {
               setCardIndex(0);
               setView('trailer');

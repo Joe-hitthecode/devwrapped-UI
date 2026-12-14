@@ -1,14 +1,12 @@
 // ---------------------------------------------------------------------------
 // Sample data for the Dev Wrapped prototype.
-// Everything here is mock data for design and testing. No real GitHub
-// fetching happens. The backend (real GitHub API + Netlify AI Gateway +
-// Netlify Database) gets wired up later; these types are the shape it
-// should return.
+// Mock profiles for the featured developer demos.
 // ---------------------------------------------------------------------------
 
 export type RoastIntensity = 'gentle' | 'honest' | 'savage';
 
 export interface DevProfile {
+  source?: 'github';
   key: string;
   name: string;
   handle: string;
@@ -402,59 +400,6 @@ export interface FeedPerson {
   topLang: string;
   line: string;
 }
-
-export const FEED_PEOPLE: FeedPerson[] = [
-  {
-    name: 'Maya Chen',
-    initials: 'MC',
-    color: '#FF6EB1',
-    commits: 1204,
-    persona: 'Night Owl',
-    topRepo: 'design-system',
-    topLang: 'TypeScript',
-    line: 'Most of her year happened after 10pm.',
-  },
-  {
-    name: 'Kofi Mensah',
-    initials: 'KM',
-    color: '#3DDC97',
-    commits: 986,
-    persona: 'Weekend Warrior',
-    topRepo: 'market-api',
-    topLang: 'Python',
-    line: 'His best work lands on Saturdays.',
-  },
-  {
-    name: 'Zara Ahmed',
-    initials: 'ZA',
-    color: '#7AB8FF',
-    commits: 1532,
-    persona: 'Burst Coder',
-    topRepo: 'neural-notes',
-    topLang: 'TypeScript',
-    line: 'Quiet for weeks, then 40 commits in three days.',
-  },
-  {
-    name: 'Leo Park',
-    initials: 'LP',
-    color: '#D9FF4A',
-    commits: 743,
-    persona: 'Steady Machine',
-    topRepo: 'cli-tools',
-    topLang: 'Go',
-    line: 'Ships almost every day. The code never sleeps.',
-  },
-  {
-    name: 'Nia Johnson',
-    initials: 'NJ',
-    color: '#FF9F43',
-    commits: 1108,
-    persona: '9-to-5er',
-    topRepo: 'data-pipeline',
-    topLang: 'Python',
-    line: 'In work hours, never at 3am. Suspiciously healthy.',
-  },
-];
 
 export function fmt(n: number): string {
   return n.toLocaleString('en-US');

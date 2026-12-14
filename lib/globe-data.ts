@@ -1,11 +1,4 @@
-// ---------------------------------------------------------------------------
-// Dev Wrapped Global: country list and sample developer population.
-//
-// Country centroids are approximate public-domain geographic centres. The
-// developers are generated deterministically from a fixed seed, so every
-// visitor sees the same sample world. Nothing here is real GitHub data; the
-// backend will replace `buildSeedDevs` later.
-// ---------------------------------------------------------------------------
+// Approximate country centroids used to place globe pins.
 
 export interface Country {
   code: string;
@@ -226,7 +219,14 @@ export const COUNTRY_BY_CODE: Record<string, Country> = Object.fromEntries(
   COUNTRIES.map((country) => [country.code, country]),
 );
 
-export const COUNTRIES_BY_NAME = [...COUNTRIES].sort((a, b) => a.name.localeCompare(b.name));
+// Matches the country codes accepted by the backend's globe entry endpoint.
+const PIN_COUNTRY_CODES = new Set(
+  ('US CA GB DE FR NL SE NO DK FI PL UA IN PK BD JP KR CN TW SG ID VN TH MY PH AU NZ BR MX AR ' +
+    'CL CO PE NG KE GH ZA EG LR MA IL AE TR RU IE PT ES IT CH AT BE CZ RO GR HU IS EE LV LT').split(' '),
+);
+
+export const COUNTRIES_BY_NAME = COUNTRIES.filter((country) => PIN_COUNTRY_CODES.has(country.code))
+  .sort((a, b) => a.name.localeCompare(b.name));
 
 export function flagEmoji(code: string): string {
   return String.fromCodePoint(...Array.from(code.toUpperCase()).map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
@@ -246,7 +246,7 @@ export interface GlobeDev {
   you?: boolean;
 }
 
-/** What gets saved when a visitor adds their wrap to the globe. */
+/** A published wrap with a globe pin. */
 export interface GlobeEntry {
   country: string;
   name: string;
@@ -256,19 +256,6 @@ export interface GlobeEntry {
   commits: number;
   repos: number;
 }
-
-const FIRST = [
-  'Maya', 'Kofi', 'Zara', 'Leo', 'Aiko', 'Mateo', 'Priya', 'Lukas', 'Amara', 'Noah', 'Sofia', 'Omar',
-  'Yuki', 'Elena', 'Arjun', 'Chloe', 'Tariq', 'Ines', 'Hiro', 'Nia', 'Diego', 'Freya', 'Ravi', 'Mei',
-  'Jonas', 'Lina', 'Kwame', 'Anya', 'Felix', 'Sana', 'Ivan', 'Camila', 'Dev', 'Hana', 'Tomas', 'Ayo',
-];
-const LAST = [
-  'Chen', 'Mensah', 'Ahmed', 'Park', 'Tanaka', 'Silva', 'Patel', 'Novak', 'Okafor', 'Larsen', 'Rossi',
-  'Haddad', 'Sato', 'Petrov', 'Rao', 'Dubois', 'Khan', 'Costa', 'Kim', 'Adeyemi', 'Garcia', 'Berg',
-  'Nair', 'Wang', 'Weber', 'Santos', 'Boateng', 'Ivanova', 'Muller', 'Ali', 'Kowalski', 'Reyes', 'Singh',
-  'Ito', 'Horvat', 'Eze',
-];
-const COLORS = ['#FF6EB1', '#3DDC97', '#7AB8FF', '#D9FF4A', '#FF9F43', '#C79BFF', '#5EEAD4', '#FFB4A2'];
 
 function mulberry32(seed: number) {
   let a = seed;
@@ -293,95 +280,11 @@ function scatter(country: Country, rng: () => number, scale = 1) {
   return { lat, lng: ((((lng + 180) % 360) + 360) % 360) - 180 };
 }
 
-export function buildSeedDevs(count = 220): GlobeDev[] {
-  const rng = mulberry32(2026);
-  const totalWeight = COUNTRIES.reduce((sum, country) => sum + country.weight, 0);
-  const used = new Set<string>();
+export function entryToDev(entry: GlobeEntry, you: boolean): GlobeDev | null {
+  const country = COUNTRY_BY_CODE[entry.country];
+  if (!country) return null;
 
-  return Array.from({ length: count }, (_, index) => {
-    let pick = rng() * totalWeight;
-    const country = COUNTRIES.find((candidate) => (pick -= candidate.weight) < 0) ?? COUNTRIES[0];
-
-    let first = FIRST[Math.floor(rng() * FIRST.length)];
-    let last = LAST[Math.floor(rng() * LAST.length)];
-    while (used.has(`${first} ${last}`)) {
-      first = FIRST[Math.floor(rng() * FIRST.length)];
-      last = LAST[Math.floor(rng() * LAST.length)];
-    }
-    used.add(`${first} ${last}`);
-
-    const commits = Math.min(4300, Math.round(160 + -Math.log(1 - rng()) * 640));
-    return {
-      id: `seed-${index}`,
-      name: `${first} ${last}`,
-      handle: `${first}${last[0]}`.toLowerCase() + Math.floor(rng() * 90 + 10),
-      initials: `${first[0]}${last[0]}`,
-      color: COLORS[Math.floor(rng() * COLORS.length)],
-      country: country.code,
-      ...scatter(country, rng),
-      commits,
-      repos: Math.max(2, Math.round(2 + rng() * 30 + commits / 220)),
-    };
-  });
-}
-
-export const SEED_DEVS = buildSeedDevs();
-
-export function entryToDev(entry: GlobeEntry): GlobeDev {
-  const country = COUNTRY_BY_CODE[entry.country] ?? COUNTRIES[0];
-  // A small, stable offset keeps you off the exact centre with other pins.
-  const { lat, lng } = scatter(country, mulberry32(hashString(entry.name)), 0.25);
-  return { ...entry, id: 'you', lat, lng, you: true };
-}
-
-export function withEntry(entry: GlobeEntry | null): GlobeDev[] {
-  return entry ? [entryToDev(entry), ...SEED_DEVS] : SEED_DEVS;
-}
-
-export interface GlobeStats {
-  developers: number;
-  commits: number;
-  projects: number;
-  topCountry: { code: string; name: string; commits: number; developers: number };
-  countryTotals: { code: string; name: string; commits: number; developers: number }[];
-}
-
-export function computeStats(devs: GlobeDev[]): GlobeStats {
-  const totals = new Map<string, { commits: number; developers: number }>();
-  let commits = 0;
-  let projects = 0;
-  for (const dev of devs) {
-    commits += dev.commits;
-    projects += dev.repos;
-    const current = totals.get(dev.country) ?? { commits: 0, developers: 0 };
-    current.commits += dev.commits;
-    current.developers += 1;
-    totals.set(dev.country, current);
-  }
-  const countryTotals = [...totals.entries()]
-    .map(([code, value]) => ({ code, name: COUNTRY_BY_CODE[code]?.name ?? code, ...value }))
-    .sort((a, b) => b.commits - a.commits);
-  return { developers: devs.length, commits, projects, topCountry: countryTotals[0], countryTotals };
-}
-
-const GLOBE_ENTRY_KEY = 'dev-wrapped-globe-entry';
-
-export function loadGlobeEntry(): GlobeEntry | null {
-  try {
-    const raw = localStorage.getItem(GLOBE_ENTRY_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as GlobeEntry;
-    return COUNTRY_BY_CODE[parsed.country] && typeof parsed.name === 'string' ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveGlobeEntry(entry: GlobeEntry | null) {
-  try {
-    if (entry) localStorage.setItem(GLOBE_ENTRY_KEY, JSON.stringify(entry));
-    else localStorage.removeItem(GLOBE_ENTRY_KEY);
-  } catch {
-    // The entry still shows for this visit.
-  }
+  // A stable offset separates pins with the same country code.
+  const { lat, lng } = scatter(country, mulberry32(hashString(entry.handle)), 0.25);
+  return { ...entry, id: entry.handle, lat, lng, you };
 }

@@ -95,7 +95,7 @@ export function drawShareCard(
 
   // Top pill: SAMPLE DATA badge.
   ctx.font = `700 ${Math.round(26 * s)}px Arial, sans-serif`;
-  const badgeText = 'DEV WRAPPED  ·  SAMPLE DATA';
+  const badgeText = profile.source ? 'DEV WRAPPED  ·  PUBLIC GITHUB DATA' : 'DEV WRAPPED  ·  SAMPLE DATA';
   const badgeW = ctx.measureText(badgeText).width + 56 * s;
   const badgeH = 58 * s;
   ctx.fillStyle = '#D9FF4A';
@@ -149,7 +149,7 @@ export function drawShareCard(
     ctx.textAlign = 'right';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = `800 ${Math.round(34 * s)}px Arial, sans-serif`;
-    ctx.fillText(value, W - pad, ry);
+    ctx.fillText(value, W - pad, ry, W - 2 * pad - 380 * s);
     ry += 62 * s;
   });
 
