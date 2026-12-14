@@ -69,6 +69,45 @@ export function fetchGlobe(signal: AbortSignal) {
   return request<GlobeResponse>(`globe?updated=${Date.now()}`, { signal, cache: 'no-store' });
 }
 
+export type TopLanguageResult =
+  | { kind: 'ok'; topLanguage: string | null; languages: { language: string; devs: number }[]; totalDevs: number }
+  | { kind: 'error'; status: number | 0; message: string };
+
+const TOP_LANGUAGE_TIMEOUT_MS = 10_000;
+
+export async function getTopLanguage(limit = 5, signal?: AbortSignal): Promise<TopLanguageResult> {
+  const size = Math.min(25, Math.max(1, Math.trunc(limit) || 5));
+  const timeout = AbortSignal.timeout(TOP_LANGUAGE_TIMEOUT_MS);
+  const unreadable: TopLanguageResult = { kind: 'error', status: 0, message: 'The language data was unreadable.' };
+  try {
+    const data = await request<unknown>(`top-language?limit=${size}`, {
+      cache: 'no-store',
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    }) as { topLanguage?: unknown; languages?: unknown; totalDevs?: unknown };
+    if (!Array.isArray(data.languages)) return unreadable;
+    const languages: { language: string; devs: number }[] = [];
+    for (const item of data.languages as { language?: unknown; devs?: unknown }[]) {
+      if (!item || typeof item.language !== 'string' || typeof item.devs !== 'number'
+        || !Number.isInteger(item.devs) || item.devs < 0) return unreadable;
+      languages.push({ language: item.language, devs: item.devs });
+    }
+    const totalDevs = typeof data.totalDevs === 'number' && Number.isInteger(data.totalDevs) && data.totalDevs >= 0
+      ? data.totalDevs : languages.reduce((sum, item) => sum + item.devs, 0);
+    return {
+      kind: 'ok',
+      topLanguage: typeof data.topLanguage === 'string' ? data.topLanguage : languages[0]?.language ?? null,
+      languages,
+      totalDevs,
+    };
+  } catch (error) {
+    if (signal?.aborted) throw error; // unmounted: caller ignores
+    if (timeout.aborted) return { kind: 'error', status: 0, message: 'The request timed out.' };
+    return error instanceof ApiError
+      ? { kind: 'error', status: error.status, message: error.message }
+      : { kind: 'error', status: 0, message: 'Could not load top languages.' };
+  }
+}
+
 export function putGlobeEntry(handle: string, country: string, token: string) {
   return request<{ handle: string; country: string; rank: number }>('globe/entry', {
     method: 'PUT',

@@ -10,6 +10,7 @@ import {
   flagEmoji,
 } from '@/lib/globe-data';
 import type { GlobeResponse } from '@/lib/devwrapped-api';
+import TopLanguage from './TopLanguage';
 import styles from './GlobeView.module.css';
 
 interface GlobeViewProps {
@@ -762,6 +763,7 @@ export default function GlobeView({ data, loading, error, onRetry, focusHandle, 
           <span>Leaderboard</span>
           <span aria-hidden="true">{boardOpen ? '▾' : '▴'}</span>
         </button>
+        <TopLanguage />
         <div className={styles.boardHead}>
           <h2>Top committers</h2>
           <p>Most commits in <em>2026</em></p>
