@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fmt, type DevProfile, type RoastIntensity } from '@/lib/sample-data';
 import { vibeForPersona } from '@/lib/music';
-import { speak, stopSpeak } from '@/lib/speech';
+import { speak, stopSpeak, useNarrationMuted } from '@/lib/speech';
 import styles from './WrapExperience.module.css';
 
 interface Card {
@@ -147,6 +147,7 @@ export default function StoryCards({
   const card = cards[i];
   const vibe = vibeForPersona(profile.persona);
   const [speaking, setSpeaking] = useState(false);
+  const [voiceMuted, setVoiceMuted] = useNarrationMuted();
   const touchX = useRef<number | null>(null);
 
   const go = (dir: 1 | -1) => {
@@ -167,12 +168,17 @@ export default function StoryCards({
       else if (e.key === 'ArrowLeft') go(-1);
     };
     window.addEventListener('keydown', onKey);
+    // Narrate each card automatically unless the user muted the voice.
+    if (!voiceMuted) {
+      setSpeaking(true);
+      speak(card.speak, { onEnd: () => setSpeaking(false) });
+    }
     return () => {
       window.removeEventListener('keydown', onKey);
       stopSpeak();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i, intensity]);
+  }, [i, intensity, voiceMuted]);
 
   const listen = () => {
     if (speaking) {
@@ -181,8 +187,7 @@ export default function StoryCards({
       return;
     }
     setSpeaking(true);
-    speak(card.speak);
-    window.setTimeout(() => setSpeaking(false), 12000);
+    speak(card.speak, { onEnd: () => setSpeaking(false) });
   };
 
   return (
@@ -267,6 +272,17 @@ export default function StoryCards({
               className="whitespace-nowrap rounded-full bg-brand-green px-4 py-2 text-sm font-extrabold text-black"
             >
               {speaking ? 'Stop' : 'Listen'}
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setVoiceMuted(!voiceMuted);
+                setSpeaking(false);
+              }}
+              aria-pressed={voiceMuted}
+              className="whitespace-nowrap rounded-full border border-neutral-700 px-3 py-2 text-xs font-bold text-white"
+            >
+              {voiceMuted ? 'Voice off' : 'Voice on'}
             </button>
             <div className="ml-auto flex gap-1.5">
               {(['gentle', 'honest', 'savage'] as RoastIntensity[]).map((p) => (

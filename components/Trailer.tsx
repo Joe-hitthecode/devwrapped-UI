@@ -2,7 +2,7 @@
 
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { fmt, type DevProfile } from '@/lib/sample-data';
-import { speak, stopSpeak } from '@/lib/speech';
+import { speak, stopSpeak, useNarrationMuted } from '@/lib/speech';
 import styles from './WrapExperience.module.css';
 
 interface TrailerProps {
@@ -14,11 +14,21 @@ interface TrailerProps {
 
 const LINE_DELAYS = [0, 2100, 4200, 6300, 8400];
 const AUTO_ADVANCE_MS = 10200;
+const MAX_NARRATION_MS = 22000;
 
 export default function Trailer({ profile, muted, onToggleMute, onDone }: TrailerProps) {
   const [lineIdx, setLineIdx] = useState(0);
   const [speaking, setSpeaking] = useState(false);
+  const [voiceMuted, setVoiceMuted] = useNarrationMuted();
   const voiceTimer = useRef<number | undefined>(undefined);
+  const narrating = useRef(false);
+  const timeUp = useRef(false);
+  const finished = useRef(false);
+  const finish = () => {
+    if (finished.current) return;
+    finished.current = true;
+    onDone();
+  };
 
   const lines = [
     <>In a year where one developer pushed <em>{fmt(profile.commits)} times</em>...</>,
@@ -43,10 +53,17 @@ export default function Trailer({ profile, muted, onToggleMute, onDone }: Traile
     const timers = LINE_DELAYS.map((delay, i) =>
       window.setTimeout(() => setLineIdx(i + 1), delay),
     );
-    const done = window.setTimeout(onDone, AUTO_ADVANCE_MS);
+    // Let the narration finish before advancing (capped so a slow voice can't stall the wrap).
+    const done = window.setTimeout(() => {
+      timeUp.current = true;
+      if (!narrating.current) finish();
+    }, AUTO_ADVANCE_MS);
+    const cap = window.setTimeout(finish, MAX_NARRATION_MS);
+    if (!voiceMuted) startVoice();
     return () => {
       timers.forEach((t) => window.clearTimeout(t));
       window.clearTimeout(done);
+      window.clearTimeout(cap);
       window.clearTimeout(voiceTimer.current);
       stopSpeak();
     };
@@ -58,13 +75,26 @@ export default function Trailer({ profile, muted, onToggleMute, onDone }: Traile
       stopSpeak();
       window.clearTimeout(voiceTimer.current);
       setSpeaking(false);
+      narrating.current = false;
+      if (timeUp.current) finish();
       return;
     }
-    setSpeaking(true);
-    speak(script, { rate: 0.95, pitch: 0.8 });
-    // Reset the label after the read finishes (rough estimate).
-    voiceTimer.current = window.setTimeout(() => setSpeaking(false), 14000);
+    startVoice();
   };
+
+  function startVoice() {
+    narrating.current = true;
+    setSpeaking(true);
+    speak(script, {
+      rate: 0.95,
+      pitch: 0.8,
+      onEnd: () => {
+        narrating.current = false;
+        setSpeaking(false);
+        if (timeUp.current) finish();
+      },
+    });
+  }
 
   return (
     <div className={`${styles.screen} ${styles.trailer} flex min-h-dvh flex-col px-5 pb-6 pt-6`}>
@@ -131,7 +161,21 @@ export default function Trailer({ profile, muted, onToggleMute, onDone }: Traile
           >
             {speaking ? 'Stop' : 'Play with voice'}
           </button>
-          <span className="text-[13px] text-neutral-500">Dramatic host read</span>
+          <button
+            onClick={() => {
+              if (!voiceMuted) {
+                stopSpeak();
+                narrating.current = false;
+                setSpeaking(false);
+                if (timeUp.current) finish();
+              }
+              setVoiceMuted(!voiceMuted);
+            }}
+            aria-pressed={voiceMuted}
+            className="whitespace-nowrap rounded-full border border-neutral-700 px-3 py-2 text-xs font-bold text-white"
+          >
+            {voiceMuted ? 'Voice off' : 'Voice on'}
+          </button>
         </div>
         <button
           onClick={onDone}

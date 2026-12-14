@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 // Narration helper. Uses ElevenLabs through the /tts Netlify function (the API key
 // stays on the server) and falls back to the browser's speechSynthesis if that fails.
 
@@ -9,12 +11,21 @@ let audio: HTMLAudioElement | null = null;
 let controller: AbortController | null = null;
 let token = 0;
 
-function browserSpeak(text: string, opts?: { rate?: number; pitch?: number }) {
+export interface SpeakOptions {
+  rate?: number;
+  pitch?: number;
+  /** Called when the narration finishes on its own (not when stopSpeak cancels it). */
+  onEnd?: () => void;
+}
+
+function browserSpeak(text: string, opts?: SpeakOptions) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.rate = opts?.rate ?? 1.05;
   u.pitch = opts?.pitch ?? 1;
+  const done = opts?.onEnd;
+  if (done) u.onend = done;
   window.speechSynthesis.speak(u);
 }
 
@@ -40,7 +51,7 @@ async function audioUrl(text: string, signal: AbortSignal) {
   return url;
 }
 
-export function speak(text: string, opts?: { rate?: number; pitch?: number }) {
+export function speak(text: string, opts?: SpeakOptions) {
   if (typeof window === 'undefined') return;
   stopSpeak();
   const mine = ++token;
@@ -48,8 +59,10 @@ export function speak(text: string, opts?: { rate?: number; pitch?: number }) {
   audioUrl(text, controller.signal)
     .then((url) => {
       if (mine !== token) return;
-      audio = new Audio(url);
-      return audio.play();
+      const player = new Audio(url);
+      audio = player;
+      if (opts?.onEnd) player.onended = opts.onEnd;
+      return player.play();
     })
     .catch(() => {
       if (mine === token) browserSpeak(text, opts);
@@ -63,4 +76,39 @@ export function stopSpeak() {
   audio?.pause();
   audio = null;
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+// ---- Narration mute (persisted, shared across components) ------------------
+
+const MUTE_KEY = 'dev-wrapped-narration-muted';
+const listeners = new Set<() => void>();
+
+function readMuted() {
+  try {
+    return localStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setNarrationMuted(muted: boolean) {
+  try {
+    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+  } catch {
+    /* storage unavailable: the choice just won't persist */
+  }
+  if (muted) stopSpeak();
+  listeners.forEach((listener) => listener());
+}
+
+export function useNarrationMuted(): [boolean, (muted: boolean) => void] {
+  const muted = useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    readMuted,
+    () => false,
+  );
+  return [muted, setNarrationMuted];
 }
