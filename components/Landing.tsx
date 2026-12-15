@@ -11,6 +11,7 @@ interface LandingProps {
   feedError: string;
   onRetryFeed: () => void;
   onCancel: () => void;
+  onCreateWrap: (handle: string) => void;
   onGitHubWrap: (username: string | null) => void;
   githubLoading: boolean;
   githubError: string;
@@ -40,7 +41,7 @@ function LoadingWrap({ onCancel }: { onCancel: () => void }) {
   );
 }
 
-export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onCancel, onGitHubWrap, githubLoading, githubError, onOpenReels, onOpenGlobe, onToggleTheme }: LandingProps) {
+export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onCancel, onCreateWrap, onGitHubWrap, githubLoading, githubError, onOpenReels, onOpenGlobe, onToggleTheme }: LandingProps) {
   const [name, setName] = useState('');
 
   return (
@@ -76,17 +77,18 @@ export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onC
           className="landing-wrap-entry mt-5 flex flex-col gap-2.5 md:mt-4 md:flex-row"
           onSubmit={(event) => {
             event.preventDefault();
-            onGitHubWrap(name.trim());
+            onCreateWrap(name.trim());
           }}
           aria-busy={githubLoading}
         >
           <input
+            id="github-username"
             value={name}
             onChange={(e) => setName(e.target.value)}
             aria-label="GitHub username"
             autoCapitalize="none"
             required
-            placeholder="Type a GitHub username"
+            placeholder="Enter your GitHub username"
             className="landing-surface w-full rounded-xl border px-4 py-3 text-base md:min-w-0 md:flex-1"
           />
           <button

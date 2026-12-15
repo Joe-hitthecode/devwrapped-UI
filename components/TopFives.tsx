@@ -8,7 +8,9 @@ import styles from './WrapExperience.module.css';
 interface TopFivesProps {
   songControl: React.ReactNode;
   profile: DevProfile;
-  published: boolean;
+  canPublish: boolean;
+  checkingProfile: boolean;
+  onOwnProfile: () => void;
   publishing: boolean;
   publishError: string;
   hasToken: boolean;
@@ -75,7 +77,9 @@ function TopList({
 export default function TopFives({
   songControl,
   profile,
-  published,
+  canPublish,
+  checkingProfile,
+  onOwnProfile,
   publishing,
   publishError,
   hasToken,
@@ -142,23 +146,38 @@ export default function TopFives({
 
       <div className={styles.rankingActions}>
         <div className={`${styles.publishWrap} mt-5 rounded-2xl border border-brand-pink/50 bg-[#16161E] p-3.5`}>
-          <h4 className="text-[15px] font-extrabold">Share your wrap</h4>
-          <p className="mb-3 mt-1.5 text-[13px] leading-relaxed text-neutral-400">
-            {profile.source
-              ? 'Publish your public GitHub wrap so anyone can see it in the landing page feed.'
-              : 'Enter a GitHub username on the landing page to publish a live wrap.'}
-          </p>
-          <button
-            onClick={onPublish}
-            disabled={!profile.source || publishing || pinBusy}
-            className={`${styles.publishButton} w-full rounded-xl py-3 text-sm font-extrabold ${
-              published ? 'bg-brand-green text-black' : 'btn-primary text-white'
-            }`}
-          >
-            {publishing ? 'Publishing…' : published ? 'Publish my wrap again' : 'Publish my wrap to the feed'}
-          </button>
-          {published && <p className="mt-2 text-xs text-brand-green" role="status">Published to the feed</p>}
-          {publishError && <p className="mt-2 text-sm text-brand-pink" role="alert">{publishError}</p>}
+          {canPublish ? (
+            <>
+              <h4 className="text-[15px] font-extrabold">Share your wrap</h4>
+              <p className="mb-3 mt-1.5 text-[13px] leading-relaxed text-neutral-400">
+                {profile.source
+                  ? 'Publish your public GitHub wrap so anyone can see it in the landing page feed.'
+                  : 'Enter a GitHub username on the landing page to publish a live wrap.'}
+              </p>
+              <button
+                onClick={onPublish}
+                disabled={!profile.source || checkingProfile || publishing || pinBusy}
+                className={`${styles.publishButton} w-full rounded-xl py-3 text-sm font-extrabold ${
+                  hasToken ? 'bg-brand-green text-black' : 'btn-primary text-white'
+                }`}
+              >
+                {checkingProfile ? 'Checking profile…' : publishing ? 'Publishing…' : hasToken ? 'Publish my wrap again' : 'Publish my wrap to the feed'}
+              </button>
+              {hasToken && <p className="mt-2 text-xs text-brand-green" role="status">Published to the feed</p>}
+              {publishError && <p className="mt-2 text-sm text-brand-pink" role="alert">{publishError}</p>}
+            </>
+          ) : (
+            <>
+              <h4 className="text-[15px] font-extrabold">Pin your own profile</h4>
+              <p className="mb-3 mt-1.5 text-[13px] leading-relaxed text-neutral-300">
+                Add your own public GitHub profile. Then you can pin it to the globe.
+              </p>
+              <button type="button" onClick={onOwnProfile}
+                className={`${styles.publishButton} btn-primary w-full rounded-xl py-3 text-sm font-extrabold text-white`}>
+                Add my GitHub profile
+              </button>
+            </>
+          )}
         </div>
 
         <div className={`${styles.shareWrap} mt-4 rounded-2xl border border-neutral-800 bg-[#16161E] p-3.5`}>
@@ -184,55 +203,57 @@ export default function TopFives({
           </button>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-brand-blue/50 bg-[#16161E] p-3.5 md:col-span-2">
-          <div className="md:flex md:items-end md:justify-between md:gap-6">
-            <div className="md:max-w-xl">
-              <h4 className="text-[15px] font-extrabold">Add your wrap to the Global</h4>
-              <p className="mb-3 mt-1.5 text-[13px] leading-relaxed text-neutral-400 md:mb-0">
-                {hasToken
-                  ? globeCountry
-                    ? `Your pin is in ${flagEmoji(globeCountry)} ${COUNTRY_BY_CODE[globeCountry]?.name ?? globeCountry}. Choose another country to move it.`
-                    : 'Choose a country to place your pin on the globe.'
-                  : 'Publish your GitHub wrap to place or move its pin.'}
-              </p>
-              {pinError && <p className="mt-2 text-sm text-brand-pink" role="alert">{pinError}</p>}
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
-              <label className="sr-only" htmlFor="globe-country">Your country</label>
-              <select
-                id="globe-country"
-                value={country}
-                disabled={!hasToken || pinBusy || publishing}
-                onChange={(event) => setCountry(event.target.value)}
-                className="rounded-xl border border-neutral-700 bg-[#201a2b] px-3 py-3 text-sm font-semibold text-white md:min-w-[13rem]"
-              >
-                <option value="">Select your country</option>
-                {COUNTRIES_BY_NAME.map((option) => (
-                  <option key={option.code} value={option.code}>
-                    {flagEmoji(option.code)} {option.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={!hasToken || pinBusy || publishing || !country || country === globeCountry}
-                onClick={() => onAddToGlobe(country)}
-                className="rounded-xl bg-brand-blue px-5 py-3 text-sm font-extrabold text-black disabled:opacity-40"
-              >
-                {pinBusy ? 'Updating…' : globeCountry ? 'Move my pin' : 'Add me to the globe'}
-              </button>
-              {globeCountry && (
+        {canPublish && (
+          <div className="mt-4 rounded-2xl border border-brand-blue/50 bg-[#16161E] p-3.5 md:col-span-2">
+            <div className="md:flex md:items-end md:justify-between md:gap-6">
+              <div className="md:max-w-xl">
+                <h4 className="text-[15px] font-extrabold">Pin your wrap to the globe</h4>
+                <p className="mb-3 mt-1.5 text-[13px] leading-relaxed text-neutral-400 md:mb-0">
+                  {hasToken
+                    ? globeCountry
+                      ? `Your pin is in ${flagEmoji(globeCountry)} ${COUNTRY_BY_CODE[globeCountry]?.name ?? globeCountry}. Choose another country to move it.`
+                      : 'Choose a country to place your pin on the globe.'
+                    : 'Publish your GitHub wrap to place or move its pin.'}
+                </p>
+                {pinError && <p className="mt-2 text-sm text-brand-pink" role="alert">{pinError}</p>}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
+                <label className="sr-only" htmlFor="globe-country">Your country</label>
+                <select
+                  id="globe-country"
+                  value={country}
+                  disabled={!hasToken || pinBusy || publishing}
+                  onChange={(event) => setCountry(event.target.value)}
+                  className="rounded-xl border border-neutral-700 bg-[#201a2b] px-3 py-3 text-sm font-semibold text-white md:min-w-[13rem]"
+                >
+                  <option value="">Select your country</option>
+                  {COUNTRIES_BY_NAME.map((option) => (
+                    <option key={option.code} value={option.code}>
+                      {flagEmoji(option.code)} {option.name}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
-                  onClick={onOpenGlobe}
-                  className="rounded-xl border border-neutral-700 bg-[#201a2b] px-4 py-3 text-sm font-bold text-white"
+                  disabled={!hasToken || pinBusy || publishing || !country || country === globeCountry}
+                  onClick={() => onAddToGlobe(country)}
+                  className="rounded-xl bg-brand-blue px-5 py-3 text-sm font-extrabold text-black disabled:opacity-40"
                 >
-                  View globe
+                  {pinBusy ? 'Updating…' : globeCountry ? 'Move my pin' : 'Add me to the globe'}
                 </button>
-              )}
+                {globeCountry && (
+                  <button
+                    type="button"
+                    onClick={onOpenGlobe}
+                    className="rounded-xl border border-neutral-700 bg-[#201a2b] px-4 py-3 text-sm font-bold text-white"
+                  >
+                    View globe
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

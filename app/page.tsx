@@ -23,6 +23,7 @@ import ShareCard from '@/components/ShareCard';
 const GlobeView = dynamic(() => import('@/components/GlobeView'), { ssr: false });
 import wrapStyles from '@/components/WrapExperience.module.css';
 import {
+  FEATURED_KEYS,
   type DevProfile,
   type FeedPerson,
   type RoastIntensity,
@@ -52,6 +53,7 @@ const LANDING_THEME_KEY = 'dev-wrapped-landing-theme';
 export default function Home() {
   const [view, setView] = useState<View>('landing');
   const [liveProfile, setLiveProfile] = useState<DevProfile | null>(null);
+  const [enteredHandle, setEnteredHandle] = useState(false);
   const [githubLoading, setGitHubLoading] = useState(false);
   const [githubError, setGitHubError] = useState('');
   const githubRequest = useRef<AbortController | null>(null);
@@ -80,7 +82,7 @@ export default function Home() {
   const [publishError, setPublishError] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
   const [pinError, setPinError] = useState('');
-  const returnToGlobeButton = useRef(false);
+  const landingFocus = useRef<'open-dev-globe' | 'github-username' | null>(null);
 
   const refreshFeed = useCallback(async () => {
     feedRequest.current?.abort();
@@ -165,9 +167,19 @@ export default function Home() {
   }), [feed, tokenFor, liveProfile]);
 
   const liveHandle = liveProfile?.handle;
-  const globeCountry = liveHandle ? globe?.devs.find((dev) => dev.handle === liveHandle)?.country : undefined;
+  const handleKey = liveHandle?.toLowerCase();
+  const globeCountry = globe?.devs.find((dev) => dev.handle.toLowerCase() === handleKey)?.country;
   const hasToken = !!liveHandle && !!tokenFor(liveHandle);
-  const published = hasToken || (!!liveHandle && publishedWrap.current?.handle === liveHandle);
+  // Publishing rotates the owner token. Viewing a public wrap must never grant pin access.
+  const alreadyPublic = !!globeCountry || FEATURED_KEYS.includes(handleKey ?? '') ||
+    feed.some((item) => {
+      const handle = item.handle || item.username;
+      if (handle) return handle.toLowerCase() === handleKey;
+      return liveProfile && item.name === liveProfile.name && item.initials === liveProfile.initials &&
+        item.color === liveProfile.color && item.commits === liveProfile.commits && item.topRepo === liveProfile.topRepo;
+    });
+  const canPublish = hasToken || (enteredHandle && !alreadyPublic);
+  const checkingProfile = !hasToken && (feedLoading || globeLoading);
 
   useEffect(() => {
     if (view === 'top5' && liveHandle && !globeRequest.current) void refreshGlobe();
@@ -209,9 +221,9 @@ export default function Home() {
   }, [view]);
 
   useEffect(() => {
-    if (view === 'landing' && returnToGlobeButton.current) {
-      returnToGlobeButton.current = false;
-      document.getElementById('open-dev-globe')?.focus();
+    if (view === 'landing' && landingFocus.current) {
+      document.getElementById(landingFocus.current)?.focus();
+      landingFocus.current = null;
     }
   }, [view]);
 
@@ -223,7 +235,7 @@ export default function Home() {
   };
 
   const publish = async () => {
-    if (!liveProfile || publishing || pinBusy) return;
+    if (!liveProfile || !canPublish || checkingProfile || publishing || pinBusy) return;
     const current = liveProfile;
     setPublishing(true);
     setPublishError('');
@@ -245,7 +257,8 @@ export default function Home() {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
       if (tokenFor(handle) === token) {
         rememberToken(handle, null);
-        setPinError('Your pin access has expired. Open this wrap and publish it again to manage its pin.');
+        if (handle === liveHandle) setEnteredHandle(false);
+        setPinError('This browser no longer has access to that pin.');
       } else {
         setPinError('Your pin access changed. Try again.');
       }
@@ -258,7 +271,7 @@ export default function Home() {
     if (!liveHandle || pinBusy || publishing) return;
     const token = tokenFor(liveHandle);
     if (!token) {
-      setPinError('Publish your wrap to manage its globe pin.');
+      setPinError('Add your own public GitHub profile. Then you can pin it to the globe.');
       return;
     }
     setPinBusy(true);
@@ -302,7 +315,7 @@ export default function Home() {
     setGitHubError('');
   };
 
-  const startGitHubWrap = useCallback(async (username: string | null) => {
+  const startGitHubWrap = useCallback(async (username: string | null, fromForm = false) => {
     if (githubRequest.current) return;
     if (username !== null && !username.trim()) {
       setGitHubError('Enter a GitHub username.');
@@ -320,6 +333,7 @@ export default function Home() {
         setLiveProfile({ ...data, source: 'github' });
         if (opened) return;
         opened = true;
+        setEnteredHandle(fromForm);
         setGitHubLoading(false);
         setCardIndex(0);
         setView('trailer');
@@ -399,6 +413,7 @@ export default function Home() {
             feedLoading={feedLoading}
             feedError={feedError}
             onRetryFeed={refreshFeed}
+            onCreateWrap={(handle) => startGitHubWrap(handle, true)}
             onGitHubWrap={startGitHubWrap}
             onCancel={cancelProfileRequest}
             githubLoading={githubLoading}
@@ -427,7 +442,7 @@ export default function Home() {
         pinBusy={pinBusy || publishing}
         pinError={pinError}
         onBack={() => {
-          returnToGlobeButton.current = true;
+          landingFocus.current = 'open-dev-globe';
           goHome();
         }}
         onWrap={goHome}
@@ -500,7 +515,12 @@ export default function Home() {
           <TopFives
             songControl={songControl}
             profile={profile}
-            published={published}
+            canPublish={canPublish}
+            checkingProfile={checkingProfile}
+            onOwnProfile={() => {
+              landingFocus.current = 'github-username';
+              goHome();
+            }}
             publishing={publishing}
             publishError={publishError}
             onPublish={publish}
