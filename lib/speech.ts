@@ -7,7 +7,42 @@ const TTS_URL = '/.netlify/functions/tts';
 const CACHE_LIMIT = 30;
 
 const audioCache = new Map<string, string>(); // text -> object URL, so replays don't spend credits
+// One shared element, unlocked by the user's first tap/click/key press. Browsers (Safari
+// especially) only allow autoplay on an element that a gesture has already played.
 let audio: HTMLAudioElement | null = null;
+let unlocked = false;
+let pending: { text: string; opts?: SpeakOptions } | null = null;
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
+
+function sharedAudio() {
+  if (!audio) audio = new Audio();
+  return audio;
+}
+
+function unlock() {
+  if (unlocked) return;
+  const player = sharedAudio();
+  if (!player.paused) { // narration already playing, so the browser clearly allows it
+    unlocked = true;
+    return;
+  }
+  player.src = SILENCE;
+  void player.play().then(() => {
+    unlocked = true;
+    player.pause();
+    if (pending) {
+      const retry = pending;
+      pending = null;
+      speak(retry.text, retry.opts);
+    }
+  }, () => { /* try again on the next gesture */ });
+}
+
+if (typeof window !== 'undefined') {
+  for (const type of ['pointerdown', 'touchend', 'keydown', 'click'] as const) {
+    window.addEventListener(type, unlock, { passive: true });
+  }
+}
 let controller: AbortController | null = null;
 let token = 0;
 
@@ -59,13 +94,18 @@ export function speak(text: string, opts?: SpeakOptions) {
   audioUrl(text, controller.signal)
     .then((url) => {
       if (mine !== token) return;
-      const player = new Audio(url);
-      audio = player;
-      if (opts?.onEnd) player.onended = opts.onEnd;
+      const player = sharedAudio();
+      player.onended = opts?.onEnd ?? null;
+      player.src = url;
       return player.play();
     })
-    .catch(() => {
-      if (mine === token) browserSpeak(text, opts);
+    .catch((error: unknown) => {
+      if (mine !== token) return;
+      if (error instanceof DOMException && error.name === 'NotAllowedError') {
+        pending = { text, opts }; // blocked until the user's next tap or key press
+        return;
+      }
+      browserSpeak(text, opts);
     });
 }
 
@@ -73,8 +113,11 @@ export function stopSpeak() {
   token++;
   controller?.abort();
   controller = null;
-  audio?.pause();
-  audio = null;
+  pending = null;
+  if (audio) {
+    audio.onended = null;
+    audio.pause();
+  }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 

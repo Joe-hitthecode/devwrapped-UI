@@ -19,7 +19,6 @@ import Trailer from '@/components/Trailer';
 import StoryCards from '@/components/StoryCards';
 import TopFives from '@/components/TopFives';
 import Reels from '@/components/Reels';
-import Podcast from '@/components/Podcast';
 import ShareCard from '@/components/ShareCard';
 
 const GlobeView = dynamic(() => import('@/components/GlobeView'), { ssr: false });
@@ -47,7 +46,7 @@ import {
   type GlobeResponse,
 } from '@/lib/devwrapped-api';
 
-type View = 'landing' | 'trailer' | 'cards' | 'top5' | 'share' | 'reels' | 'podcast' | 'globe';
+type View = 'landing' | 'trailer' | 'cards' | 'top5' | 'share' | 'reels' | 'globe';
 type LandingTheme = 'system' | 'light' | 'dark';
 
 type FeedItem = FeedPerson & { you?: boolean };
@@ -86,7 +85,6 @@ export default function Home() {
   const [publishError, setPublishError] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
   const [pinError, setPinError] = useState('');
-  const returnToPodcastButton = useRef(false);
   const returnToGlobeButton = useRef(false);
 
   const refreshFeed = useCallback(async () => {
@@ -211,13 +209,6 @@ export default function Home() {
   useEffect(() => {
     if (view === 'trailer' || view === 'cards' || view === 'top5' || view === 'share') {
       window.scrollTo(0, 0);
-    }
-  }, [view]);
-
-  useEffect(() => {
-    if (view === 'landing' && returnToPodcastButton.current) {
-      returnToPodcastButton.current = false;
-      document.getElementById('open-ai-podcast')?.focus();
     }
   }, [view]);
 
@@ -413,10 +404,6 @@ export default function Home() {
             githubLoading={githubLoading}
             githubError={githubError}
             onOpenReels={openReels}
-            onOpenPodcast={() => {
-              cancelProfileRequest();
-              setView('podcast');
-            }}
             onOpenGlobe={() => {
               cancelProfileRequest();
               openGlobe();
@@ -446,15 +433,6 @@ export default function Home() {
         onWrap={goHome}
         onRemove={removeFromGlobe}
       />
-    );
-  }
-
-  if (view === 'podcast') {
-    return (
-      <Podcast onClose={() => {
-        returnToPodcastButton.current = true;
-        goHome();
-      }} />
     );
   }
 

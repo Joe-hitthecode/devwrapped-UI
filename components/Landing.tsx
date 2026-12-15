@@ -14,12 +14,11 @@ interface LandingProps {
   githubLoading: boolean;
   githubError: string;
   onOpenReels: (index: number) => void;
-  onOpenPodcast: () => void;
   onOpenGlobe: () => void;
   onToggleTheme: () => void;
 }
 
-export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onWrap, onGitHubWrap, githubLoading, githubError, onOpenReels, onOpenPodcast, onOpenGlobe, onToggleTheme }: LandingProps) {
+export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onWrap, onGitHubWrap, githubLoading, githubError, onOpenReels, onOpenGlobe, onToggleTheme }: LandingProps) {
   const [name, setName] = useState('');
 
   return (
@@ -186,24 +185,7 @@ export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onW
         </p>
       </div>
 
-      <section aria-labelledby="landing-podcast-title" className="landing-podcast landing-surface mt-6 rounded-2xl border p-4 md:mt-4 md:flex md:items-center md:justify-between md:gap-4 md:py-3">
-        <div>
-          <h2 id="landing-podcast-title" className="landing-podcast-title font-black tracking-tight">AI Podcast</h2>
-          <p className="landing-podcast-copy landing-muted mb-3 mt-1 md:mb-0 md:mt-0.5">
-            Pick a topic and hear up to three duck hosts talk it through.
-          </p>
-        </div>
-        <button
-          id="open-ai-podcast"
-          type="button"
-          className="landing-primary w-full rounded-xl py-2.5 text-sm font-extrabold text-white active:scale-[0.98] md:w-auto md:shrink-0 md:px-5"
-          onClick={onOpenPodcast}
-        >
-          Open AI Podcast
-        </button>
-      </section>
-
-      <section aria-labelledby="landing-globe-title" className="landing-podcast landing-surface mt-3 rounded-2xl border p-4 md:mt-3 md:flex md:items-center md:justify-between md:gap-4 md:py-3">
+      <section aria-labelledby="landing-globe-title" className="landing-podcast landing-surface mt-6 rounded-2xl border p-4 md:mt-4 md:flex md:items-center md:justify-between md:gap-4 md:py-3">
         <div>
           <h2 id="landing-globe-title" className="landing-podcast-title font-black tracking-tight">Dev Wrapped Global</h2>
           <p className="landing-podcast-copy landing-muted mb-3 mt-1 md:mb-0 md:mt-0.5">
