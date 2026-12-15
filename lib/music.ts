@@ -117,11 +117,16 @@ class MusicEngine {
         this.master.gain.value = 1;
         this.master.connect(this.ctx.destination);
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
       return true;
     } catch {
       return false;
     }
+  }
+
+  // The host shares the unlocked output, but has a separate gain from the music bus.
+  audioContext() {
+    return this.ensure() ? this.ctx : null;
   }
 
   private noiseBuffer(seconds: number): AudioBuffer {

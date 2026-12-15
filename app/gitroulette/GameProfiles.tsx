@@ -79,9 +79,10 @@ function ScoreStats({ profile, opponent, animate = false }: {
   );
 }
 
-export function GameProfileCard({ profile, player, opponent, wonRound, animate = false, onInspect }: {
+export function GameProfileCard({ profile, player, playerName, opponent, wonRound, animate = false, onInspect }: {
   profile: GameProfile | null;
   player: Player;
+  playerName: string;
   opponent?: GameProfile | null;
   wonRound?: boolean;
   animate?: boolean;
@@ -92,7 +93,7 @@ export function GameProfileCard({ profile, player, opponent, wonRound, animate =
       className={styles.profile}
       data-revealed={!!profile}
       style={{ '--player': PLAYER_COLORS[player] } as CSSProperties}
-      aria-label={`Player ${player + 1} profile`}
+      aria-label={`${playerName} profile`}
     >
       {profile ? (
         <>
@@ -112,7 +113,7 @@ export function GameProfileCard({ profile, player, opponent, wonRound, animate =
           <button
             type="button"
             className={styles.profileTrigger}
-            aria-label={`View ${profile.name}’s profile for Player ${player + 1}`}
+            aria-label={`View ${profile.name}’s profile for ${playerName}`}
             aria-haspopup="dialog"
             onClick={() => onInspect(profile)}
           />
@@ -120,7 +121,7 @@ export function GameProfileCard({ profile, player, opponent, wonRound, animate =
       ) : (
         <div className={styles.empty}>
           <span aria-hidden="true">?</span>
-          <p>Player {player + 1} profile</p>
+          <p>{playerName} profile</p>
           <small>Waiting for a valid spin</small>
         </div>
       )}

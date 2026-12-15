@@ -89,6 +89,28 @@
   animation: activeGlow 2.5s ease-in-out infinite;
 }
 .score[data-winner='true'] { border-color: var(--green); }
+.score { flex-wrap: wrap; }
+.score > div { min-width: 0; flex: 1 1 5.5rem; }
+.score h2, .arenaTop, .summary, .winner, .status, .profile { overflow-wrap: anywhere; }
+.nameField {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  cursor: text;
+  border-bottom: 1px dashed color-mix(in srgb, var(--player) 55%, transparent);
+}
+.nameField:focus-within { border-bottom: 1px solid var(--player); }
+.nameField svg { flex: none; width: 0.8rem; color: var(--player); }
+.nameField input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  font-weight: 850;
+  text-overflow: ellipsis;
+}
+.nameField input::placeholder { color: inherit; opacity: 1; }
 .score h2 { font-size: 0.88rem; font-weight: 850; }
 .score div span { color: var(--muted); font-size: 0.7rem; font-weight: 680; }
 .score[data-active='true'] div span { color: var(--player); }

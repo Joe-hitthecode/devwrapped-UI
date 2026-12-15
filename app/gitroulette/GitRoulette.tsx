@@ -170,6 +170,8 @@ function GameRules() {
 
 export default function GitRoulette() {
   const [game, setGame] = useState(newGame);
+  const [names, setNames] = useState(['', '']);
+  const playerNames = names.map((name, index) => name.trim() || `Player ${index + 1}`);
   const [phase, setPhase] = useState<Phase>('ready');
   const [landed, setLanded] = useState<SpinResult | null>(null);
   const [pending, setPending] = useState<SpinResult | null>(null);
@@ -333,7 +335,7 @@ export default function GitRoulette() {
   const reelState = busy ? phase : landed ? landed.valid ? 'valid' : 'invalid' : 'ready';
   const status = busy
     ? (phase === 'settling' ? (pending ? 'Locking on…' : 'Waiting for GitHub…') : 'Reel spinning…')
-    : game.message;
+    : game.message.replace(/\bPlayer ([12])\b/g, (_, number) => playerNames[Number(number) - 1]);
 
   return (
     <main className={`app-bg ${styles.page}`}>
@@ -354,6 +356,7 @@ export default function GitRoulette() {
             {final ? (
               <MatchSummary
                 game={game}
+                playerNames={playerNames}
                 titleRef={summaryTitle}
                 onInspect={setInspected}
                 onReplay={replay}
@@ -362,7 +365,7 @@ export default function GitRoulette() {
             ) : (
               <>
                 <div className={styles.title}>
-                  <h1 ref={gameTitle} tabIndex={-1}>Git<span>Roulette</span></h1>
+                  <h1 ref={gameTitle} tabIndex={-1}>Dev<span>Roulette</span></h1>
                   <div className={styles.round}>Round {round} / {MATCH_ROUNDS}</div>
                 </div>
 
@@ -378,7 +381,30 @@ export default function GitRoulette() {
                         style={{ '--player': PLAYER_COLORS[player] } as CSSProperties}
                       >
                         <div>
-                          <h2>Player {player + 1}</h2>
+                          <label className={styles.nameField} title="Edit player name">
+                            <input
+                              aria-label={`Player ${player + 1} name (optional)`}
+                              placeholder={`Player ${player + 1}`}
+                              maxLength={20}
+                              autoComplete="off"
+                              enterKeyHint="done"
+                              defaultValue={names[player]}
+                              onFocus={(event) => event.currentTarget.select()}
+                              onBlur={(event) => {
+                                const name = event.currentTarget.value.trim();
+                                event.currentTarget.value = name;
+                                setNames((current) => current.map((value, i) => i === player ? name : value));
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.nativeEvent.isComposing) return;
+                                if (event.key === 'Escape') event.currentTarget.value = names[player];
+                                if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
+                              }}
+                            />
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <path d="M15 5l4 4M4 20l4-1L21 6l-4-4L4 15z" />
+                            </svg>
+                          </label>
                           <span>{isActive ? 'Your turn' : profiles[player] ? 'Locked in' : 'Waiting'}</span>
                         </div>
                         <strong key={score} aria-label={`${fmt(score)} ${score === 1 ? 'point' : 'points'}`}>{fmt(score)}</strong>
@@ -389,7 +415,7 @@ export default function GitRoulette() {
 
                 <section className={styles.arena} aria-label="Profile reel">
                   <div className={styles.arenaTop}>
-                    <span>{result ? 'Round complete' : `Player ${active + 1} on the reel`}</span>
+                    <span>{result ? 'Round complete' : `${playerNames[active]} on the reel`}</span>
                     {!result && (
                       <span className={styles.chances} aria-label={`${chances} chances left this turn`}>
                         {Array.from({ length: CHANCES_PER_TURN }, (_, index) => (
@@ -430,7 +456,7 @@ export default function GitRoulette() {
                   {result && (
                     <div className={styles.winner} key={round}>
                       {winner != null && <Celebration />}
-                      <strong>{winner == null ? 'Round tied' : `Player ${winner + 1} wins the round!`}</strong>
+                      <strong>{winner == null ? 'Round tied' : `${playerNames[winner]} wins the round!`}</strong>
                       <span>Points carry into the next round</span>
                     </div>
                   )}
@@ -442,6 +468,7 @@ export default function GitRoulette() {
                       key={`${round}-${player}`}
                       profile={profiles[player]}
                       player={player}
+                      playerName={playerNames[player]}
                       opponent={result ? profiles[player === 0 ? 1 : 0] : null}
                       wonRound={result?.winner === player}
                       animate

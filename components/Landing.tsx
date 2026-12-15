@@ -204,7 +204,7 @@ export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onW
 
       <section aria-labelledby="landing-game-title" className="landing-podcast landing-surface mt-3 rounded-2xl border p-4 md:mt-3 md:flex md:items-center md:justify-between md:gap-4 md:py-3">
         <div>
-          <h2 id="landing-game-title" className="landing-podcast-title font-black tracking-tight">GitRoulette</h2>
+          <h2 id="landing-game-title" className="landing-podcast-title font-black tracking-tight">DevRoulette</h2>
           <p className="landing-podcast-copy landing-muted mb-3 mt-1 md:mb-0 md:mt-0.5">
             Spin for a GitHub profile and challenge a friend over three rounds.
           </p>
@@ -213,7 +213,7 @@ export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onW
           href="/gitroulette"
           className="btn-primary inline-block w-full rounded-xl py-2.5 text-center text-sm font-extrabold text-white active:scale-[0.98] md:w-auto md:shrink-0 md:px-5"
         >
-          Play GitRoulette
+          Play DevRoulette
         </Link>
       </section>
     </div>

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { music } from './music';
 
 // Narration helper. Uses ElevenLabs through the /tts Netlify function (the API key
 // stays on the server) and falls back to the browser's speechSynthesis if that fails.
@@ -6,37 +7,18 @@ import { useSyncExternalStore } from 'react';
 const TTS_URL = '/.netlify/functions/tts';
 const CACHE_LIMIT = 30;
 
-const audioCache = new Map<string, string>(); // text -> object URL, so replays don't spend credits
-// One shared element, unlocked by the user's first tap/click/key press. Browsers (Safari
-// especially) only allow autoplay on an element that a gesture has already played.
-let audio: HTMLAudioElement | null = null;
-let unlocked = false;
+const HOST_GAIN = 0.55;
+const audioCache = new Map<string, ArrayBuffer>();
+let voice: AudioBufferSourceNode | null = null;
 let pending: (() => void) | null = null;
-const SILENCE = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
-
-function sharedAudio() {
-  if (!audio) audio = new Audio();
-  return audio;
-}
 
 function unlock() {
   if (pending) {
     const retry = pending;
     pending = null;
     retry();
-    return;
   }
-  if (unlocked) return;
-  const player = sharedAudio();
-  if (!player.paused) { // narration already playing, so the browser clearly allows it
-    unlocked = true;
-    return;
-  }
-  player.src = SILENCE;
-  void player.play().then(() => {
-    unlocked = true;
-    if (player.src === SILENCE) player.pause();
-  }, () => { /* try again on the next gesture */ });
+  music.audioContext();
 }
 
 if (typeof window !== 'undefined') {
@@ -62,6 +44,7 @@ function browserSpeak(text: string, opts?: SpeakOptions) {
   const mine = token;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
+  u.volume = HOST_GAIN;
   u.rate = opts?.rate ?? 1.05;
   u.pitch = opts?.pitch ?? 1;
   u.onend = () => {
@@ -75,7 +58,7 @@ function browserSpeak(text: string, opts?: SpeakOptions) {
   window.speechSynthesis.speak(u);
 }
 
-async function audioUrl(text: string, signal: AbortSignal) {
+async function audioBytes(text: string, signal: AbortSignal) {
   const cached = audioCache.get(text);
   if (cached) return cached;
   const response = await fetch(TTS_URL, {
@@ -85,46 +68,56 @@ async function audioUrl(text: string, signal: AbortSignal) {
     signal,
   });
   if (!response.ok || !response.headers.get('content-type')?.includes('audio')) throw new Error('tts unavailable');
-  const url = URL.createObjectURL(await response.blob());
+  const bytes = await response.arrayBuffer();
+  if (signal.aborted) throw new Error('cancelled');
   if (audioCache.size >= CACHE_LIMIT) {
     const oldest = audioCache.keys().next().value;
-    if (oldest !== undefined) {
-      URL.revokeObjectURL(audioCache.get(oldest)!);
-      audioCache.delete(oldest);
-    }
+    if (oldest !== undefined) audioCache.delete(oldest);
   }
-  audioCache.set(text, url);
-  return url;
+  audioCache.set(text, bytes);
+  return bytes;
+}
+
+async function playHost(text: string, signal: AbortSignal, opts?: SpeakOptions) {
+  const ctx = music.audioContext();
+  if (!ctx) throw new Error('Web Audio unavailable');
+  const bytes = await audioBytes(text, signal);
+  if (signal.aborted) return;
+  // decodeAudioData detaches its input. Keep the cached MP3 intact for replay.
+  const buffer = await ctx.decodeAudioData(bytes.slice(0));
+  if (signal.aborted) return;
+  const source = ctx.createBufferSource();
+  const volume = ctx.createGain();
+  volume.gain.value = HOST_GAIN;
+  source.buffer = buffer;
+  source.connect(volume);
+  volume.connect(ctx.destination);
+  source.onended = () => {
+    volume.disconnect();
+    if (voice !== source) return;
+    voice = null;
+    opts?.onEnd?.();
+  };
+  voice = source;
+  source.start();
 }
 
 export function speak(text: string, opts?: SpeakOptions) {
   if (typeof window === 'undefined') return;
   stopSpeak();
-  const mine = ++token;
   controller = new AbortController();
-  audioUrl(text, controller.signal)
-    .then((url) => {
-      if (mine !== token) return;
-      const player = sharedAudio();
-      player.onended = opts?.onEnd ?? null;
-      player.src = url;
-      const play = () => {
-        void player.play().then(() => {
-          unlocked = true;
-        }, (error: unknown) => {
-          if (mine !== token) return;
-          if (error instanceof DOMException && error.name === 'NotAllowedError') {
-            pending = play; // Retry synchronously during the next gesture.
-          } else {
-            browserSpeak(text, opts);
-          }
-        });
-      };
-      play();
-    })
+  const request = controller;
+  // Don't wait through a slow network request while the card is already visible.
+  const timeout = window.setTimeout(() => {
+    request.abort();
+    browserSpeak(text, opts);
+  }, 5000);
+  request.signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
+  void playHost(text, request.signal, opts)
     .catch(() => {
-      if (mine === token) browserSpeak(text, opts);
-    });
+      if (!request.signal.aborted) browserSpeak(text, opts);
+    })
+    .finally(() => window.clearTimeout(timeout));
 }
 
 export function stopSpeak() {
@@ -132,9 +125,9 @@ export function stopSpeak() {
   controller?.abort();
   controller = null;
   pending = null;
-  if (audio) {
-    audio.onended = null;
-    audio.pause();
+  if (voice) {
+    voice.stop();
+    voice = null;
   }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
 }

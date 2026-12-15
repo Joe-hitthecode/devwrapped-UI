@@ -46,7 +46,7 @@ function parseProfile(raw: unknown, period: unknown): GameApiResult {
 
 async function get(path: string, signal?: AbortSignal): Promise<GameApiResult> {
   if (!BASE_URL) {
-    return fail(0, 'GitRoulette is missing its backend URL. Set NEXT_PUBLIC_BACKEND_URL and rebuild.', false);
+    return fail(0, 'DevRoulette is missing its backend URL. Set NEXT_PUBLIC_BACKEND_URL and rebuild.', false);
   }
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;

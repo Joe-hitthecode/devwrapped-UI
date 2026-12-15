@@ -8,8 +8,9 @@ import styles from './gitroulette.module.css';
 
 const PLAYERS = [0, 1] as const;
 
-export default function MatchSummary({ game, titleRef, onInspect, onReplay, celebration }: {
+export default function MatchSummary({ game, playerNames, titleRef, onInspect, onReplay, celebration }: {
   game: Game;
+  playerNames: string[];
   titleRef: Ref<HTMLHeadingElement>;
   onInspect: (profile: GameProfile) => void;
   onReplay: () => void;
@@ -23,7 +24,7 @@ export default function MatchSummary({ game, titleRef, onInspect, onReplay, cele
       <div className={styles.summaryHero}>
         {celebration}
         <h1 id="gitroulette-summary-title" ref={titleRef} tabIndex={-1}>Match summary</h1>
-        <p>{winner === null ? 'Match tied' : `Player ${winner + 1} wins the match!`}</p>
+        <p>{winner === null ? 'Match tied' : `${playerNames[winner]} wins the match!`}</p>
       </div>
       <div className={styles.scoreboard} aria-label="Final scores">
         {PLAYERS.map((player) => (
@@ -33,7 +34,7 @@ export default function MatchSummary({ game, titleRef, onInspect, onReplay, cele
             key={player}
             style={{ '--player': PLAYER_COLORS[player] } as CSSProperties}
           >
-            <div><h2>Player {player + 1}</h2><span>Total points</span></div>
+            <div><h2>{playerNames[player]}</h2><span>Total points</span></div>
             <strong>{fmt(game.scores[player])}</strong>
           </div>
         ))}
@@ -50,7 +51,7 @@ export default function MatchSummary({ game, titleRef, onInspect, onReplay, cele
           <section key={round} className={styles.summaryRound} aria-labelledby={`gitroulette-round-${round}`}>
             <div className={styles.summaryRoundHeading}>
               <h2 id={`gitroulette-round-${round}`}>Round {round}</h2>
-              <span>{leader === null ? 'Tied' : `Player ${leader + 1} led`}</span>
+              <span>{leader === null ? 'Tied' : `${playerNames[leader]} led`}</span>
             </div>
             <div className={styles.matchup}>
               {PLAYERS.map((player: Player) => (
@@ -59,16 +60,17 @@ export default function MatchSummary({ game, titleRef, onInspect, onReplay, cele
                   className={styles.summaryPlayer}
                   style={{ '--player': PLAYER_COLORS[player] } as CSSProperties}
                 >
-                  <p className={styles.summaryPlayerLabel}>Player {player + 1}</p>
+                  <p className={styles.summaryPlayerLabel}>{playerNames[player]}</p>
                   <GameProfileCard
                     profile={profiles[player]}
                     player={player}
+                    playerName={playerNames[player]}
                     opponent={profiles[player === 0 ? 1 : 0]}
                     wonRound={leader === player}
                     onInspect={onInspect}
                   />
                   {draws.some(({ player: owner, spin }) => owner === player && !spin.valid) && (
-                    <ul className={styles.missedDraws} aria-label={`Player ${player + 1} invalid spins`}>
+                    <ul className={styles.missedDraws} aria-label={`${playerNames[player]} invalid spins`}>
                       {draws.map(({ player: owner, spin }, index) => owner === player && !spin.valid && (
                         <li key={index}>{spin.username ? `@${spin.username} · invalid draw` : 'Invalid draw'}</li>
                       ))}

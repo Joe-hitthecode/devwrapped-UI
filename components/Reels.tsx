@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useEffect, useRef } from 'react';
 import { fmt, type FeedPerson } from '@/lib/sample-data';
+import { speak, stopSpeak, useNarrationMuted } from '@/lib/speech';
 import { vibeForPersona } from '@/lib/music';
 
 interface ReelsProps {
@@ -30,6 +31,13 @@ export default function Reels({
   const mostCommits = Math.max(1, ...feed.map((entry) => entry.commits));
   const touchY = useRef<number | null>(null);
   const lastWheel = useRef(0);
+
+  const [voiceMuted, setVoiceMuted] = useNarrationMuted();
+
+  useEffect(() => {
+    if (!voiceMuted && person.line) speak(person.line);
+    return stopSpeak;
+  }, [ri, person.line, voiceMuted]);
 
   const go = (dir: 1 | -1) => {
     onIndexChange((ri + dir + n) % n);
@@ -81,15 +89,21 @@ export default function Reels({
         <div className="reel-orbit-light" />
       </div>
 
-      <div className="mx-auto flex w-full max-w-6xl items-center gap-2">
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2">
         <span className="flex-1 text-xs font-black uppercase tracking-[0.22em] text-brand-pink">
           The wrap feed
         </span>
         <button
+          onClick={() => setVoiceMuted(!voiceMuted)}
+          className="rounded-full border border-neutral-700 bg-[#16161E] px-3 py-2 text-[13px] font-bold text-white"
+        >
+          {voiceMuted ? 'Unmute host' : 'Mute host'}
+        </button>
+        <button
           onClick={onToggleMute}
           className="rounded-full border border-neutral-700 bg-[#16161E] px-3 py-2 text-[13px] font-bold text-white"
         >
-          {muted ? 'Muted' : 'Sound on'}
+          {muted ? 'Music off' : 'Music on'}
         </button>
         <button
           onClick={onClose}
