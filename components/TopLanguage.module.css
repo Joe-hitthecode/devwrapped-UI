@@ -27,5 +27,5 @@
 .skeleton i:first-child { width: 55%; height: 1.4rem; }
 @keyframes pulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .skeleton i { animation: none; } }
-@media (max-height: 520px) { .panel { min-height: 0; } .list { display: none; } }
+@media (max-width: 950px) { .name { white-space: normal; overflow-wrap: anywhere; } }
 @media (max-width: 380px) { .list li { grid-template-columns: minmax(0, 4.2rem) 1fr 2.2rem; } }

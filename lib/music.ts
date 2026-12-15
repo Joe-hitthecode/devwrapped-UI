@@ -1,19 +1,4 @@
-// ---------------------------------------------------------------------------
-// Generated music for Dev Wrapped. No audio files: everything is synthesized
-// live with the Web Audio API.
-//
-// Two modes:
-//  - Trailer music: Hollywood style. Deep sine-drop booms timed to each
-//    trailer line, a rising sawtooth riser before the final line, a big boom
-//    plus noise crash on the final line, low pad swell underneath.
-//  - Lofi vibes: one vibe per coding persona. A swung 16th-note scheduler
-//    with soft kick, hats, soft snare, sine bass, warm triangle chord stabs
-//    and a low vinyl-crackle noise loop. The vibe switches when the person
-//    (or reel) changes.
-//
-// The real app would swap these generated loops for licensed lofi tracks,
-// one per vibe. The vibe table below is the mapping it should use.
-// ---------------------------------------------------------------------------
+// Generated lofi for wrap cards and reels. The host shares the AudioContext.
 
 export interface Vibe {
   name: string;
@@ -97,7 +82,7 @@ class MusicEngine {
   private master: GainNode | null = null;
   private modeBus: GainNode | null = null;
   private shortNoise: AudioBuffer | null = null;
-  private mode: 'trailer' | 'lofi' | null = null;
+  private mode: 'lofi' | null = null;
   private vibeName: string | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private step = 0;
@@ -182,98 +167,6 @@ class MusicEngine {
   /** Stop all music immediately. */
   stop() {
     this.stopScheduler();
-  }
-
-  // ---- trailer instruments ------------------------------------------------
-
-  private boom(bus: GainNode, t: number, vol: number) {
-    const ctx = this.ctx as AudioContext;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(120, t);
-    o.frequency.exponentialRampToValueAtTime(32, t + 0.7);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
-    o.connect(g);
-    g.connect(bus);
-    o.start(t);
-    o.stop(t + 1);
-  }
-
-  private riser(bus: GainNode, t: number, dur: number) {
-    const ctx = this.ctx as AudioContext;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    const f = ctx.createBiquadFilter();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(180, t);
-    o.frequency.exponentialRampToValueAtTime(1400, t + dur);
-    f.type = 'bandpass';
-    f.frequency.value = 900;
-    f.Q.value = 1.2;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.09, t + dur);
-    g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.1);
-    o.connect(f);
-    f.connect(g);
-    g.connect(bus);
-    o.start(t);
-    o.stop(t + dur + 0.15);
-  }
-
-  private crash(bus: GainNode, t: number) {
-    const ctx = this.ctx as AudioContext;
-    const s = ctx.createBufferSource();
-    s.buffer = this.shortNoise;
-    const f = ctx.createBiquadFilter();
-    f.type = 'highpass';
-    f.frequency.value = 4000;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.22, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
-    s.connect(f);
-    f.connect(g);
-    g.connect(bus);
-    s.start(t);
-    s.stop(t + 1.5);
-  }
-
-  /** Hollywood trailer score, timed to the five trailer lines. */
-  startTrailer() {
-    if (this.mode === 'trailer') return;
-    if (!this.ensure() || !this.ctx) return;
-    this.stopScheduler();
-    const bus = this.newBus();
-    if (!bus) return;
-    this.mode = 'trailer';
-    const t0 = this.ctx.currentTime + 0.05;
-    // Low pad swell underneath the whole trailer.
-    [55, 82.41, 110].forEach((fr) => {
-      const ctx = this.ctx as AudioContext;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      const fl = ctx.createBiquadFilter();
-      o.type = 'sawtooth';
-      o.frequency.value = fr;
-      fl.type = 'lowpass';
-      fl.frequency.value = 400;
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.05, t0 + 2);
-      g.gain.setValueAtTime(0.05, t0 + 8.4);
-      g.gain.linearRampToValueAtTime(0.0001, t0 + 10.5);
-      o.connect(fl);
-      fl.connect(g);
-      g.connect(bus);
-      o.start(t0);
-      o.stop(t0 + 10.6);
-    });
-    // One boom per line.
-    [0, 2.1, 4.2, 6.3].forEach((dt) => this.boom(bus, t0 + dt, dt === 6.3 ? 0.7 : 0.45));
-    // Riser into the final line, then the big hit.
-    this.riser(bus, t0 + 6.3, 2.1);
-    this.boom(bus, t0 + 8.4, 0.9);
-    this.crash(bus, t0 + 8.4);
   }
 
   // ---- lofi instruments ---------------------------------------------------

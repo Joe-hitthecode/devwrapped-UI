@@ -45,7 +45,7 @@ the landing page opens full-screen reels.
   Sorhus, Dan Abramov, Evan You) or a feed card. No login needed in the
   prototype.
   Background footage is by [Raddy on Pexels](https://www.pexels.com/video/a-programmer-working-on-a-laptop-computer-13522186/) under the [Pexels License](https://www.pexels.com/license/).
-- Trailer: five dramatic lines, Hollywood-style generated score.
+- Trailer: five dramatic lines with In This Shirt playing under the narration.
 - Cards: 12 story cards. Swipe left/right, tap the left/right zones, arrow
   keys, or Back/Next. Listen reads each card aloud. The roast card has
   gentle / honest / savage pills.
@@ -57,8 +57,9 @@ the landing page opens full-screen reels.
 - Music: the landing page loops the full track selected in Theme song,
   starting with Slow Experience. If the browser requires a click for playback,
   the first click starts it. Clicking the page during playback mutes it until the visitor
-  selects Unmute music. The trailer, cards, and reels use music generated
-  live with the Web Audio API.
+  selects Unmute music. In This Shirt pauses during the cards and resumes at Top 5s.
+  The trailer and Top 5s share a mute setting. Cards and reels have separate
+  lofi and host controls.
 
 ## Code
 

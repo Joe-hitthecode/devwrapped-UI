@@ -5,8 +5,7 @@
 //
 // Flow: landing -> trailer -> story cards (12) -> Top 5s -> share card.
 // Reels are a separate full-screen mode reachable from the landing feed.
-// The landing has its own music control. The trailer score and the lofi vibe
-// for cards and reels share a mute setting.
+// Landing music, the wrap song, lofi, and narration have separate mute settings.
 //
 // ---------------------------------------------------------------------------
 
@@ -63,6 +62,8 @@ export default function Home() {
   const [cardIndex, setCardIndex] = useState(0);
   const [intensity, setIntensity] = useState<RoastIntensity>('honest');
   const [muted, setMuted] = useState(false);
+  const wrapSong = useRef<HTMLAudioElement>(null);
+  const [songMuted, setSongMuted] = useState(false);
   const [landingMusicMuted, setLandingMusicMuted] = useState(false);
   const [landingSong, setLandingSong] = useState<ThemeSong>('slow-experience');
   const [landingTheme, setLandingTheme] = useState<LandingTheme>('system');
@@ -181,15 +182,25 @@ export default function Home() {
     if (view === 'top5' && liveHandle && !globeRequest.current) void refreshGlobe();
   }, [view, liveHandle, refreshGlobe]);
 
-  // Music orchestration. Browsers need one tap before audio can start; every
-  // entry into these views follows a tap, so playback starts right away.
+  // Keep the same element mounted through the cards so Top 5s resumes at the pause point.
+  useEffect(() => {
+    const song = wrapSong.current;
+    if (!song || songMuted || (view !== 'trailer' && view !== 'top5')) return;
+    let active = true;
+    song.volume = view === 'trailer' ? 0.28 : 0.55;
+    void song.play().catch(() => {
+      // A browser may require another tap after an asynchronous GitHub lookup.
+      if (active) setSongMuted(true);
+    });
+    return () => {
+      active = false;
+      song.pause();
+    };
+  }, [view, songMuted]);
+
   useEffect(() => {
     if (muted) {
       music.stop();
-      return;
-    }
-    if (view === 'trailer') {
-      music.startTrailer();
     } else if (view === 'cards') {
       music.startLofi(vibeForPersona(profile.persona));
     } else if (view === 'reels' && reelFeed.length) {
@@ -453,14 +464,25 @@ export default function Home() {
     );
   }
 
+  const songControl = (
+    <button
+      type="button"
+      onClick={() => setSongMuted((current) => !current)}
+      aria-label={songMuted ? 'Unmute In This Shirt' : 'Mute In This Shirt'}
+      className="rounded-full border border-neutral-700 bg-[#16161E] px-3 py-2 text-[13px] font-bold text-white"
+    >
+      {songMuted ? 'Unmute music' : 'Mute music'}
+    </button>
+  );
+
   return (
     <div className="app-bg min-h-dvh" style={{ '--wrap-accent': profile.color } as CSSProperties}>
+      <audio ref={wrapSong} src="/landing-in-this-shirt.mp3" loop preload="auto" />
       <div className={wrapStyles.frame}>
         {view === 'trailer' && (
           <Trailer
             profile={profile}
-            muted={muted}
-            onToggleMute={() => setMuted((m) => !m)}
+            songControl={songControl}
             onDone={() => setView('cards')}
           />
         )}
@@ -480,6 +502,7 @@ export default function Home() {
         )}
         {view === 'top5' && (
           <TopFives
+            songControl={songControl}
             profile={profile}
             published={published}
             publishing={publishing}
@@ -492,6 +515,7 @@ export default function Home() {
             onAddToGlobe={addToGlobe}
             onOpenGlobe={() => openGlobe(liveHandle)}
             onReplay={() => {
+              if (wrapSong.current) wrapSong.current.currentTime = 0;
               setCardIndex(0);
               setView('trailer');
             }}

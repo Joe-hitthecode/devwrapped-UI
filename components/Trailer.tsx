@@ -7,8 +7,7 @@ import styles from './WrapExperience.module.css';
 
 interface TrailerProps {
   profile: DevProfile;
-  muted: boolean;
-  onToggleMute: () => void;
+  songControl: React.ReactNode;
   onDone: () => void;
 }
 
@@ -16,7 +15,7 @@ const LINE_DELAYS = [0, 2100, 4200, 6300, 8400];
 const AUTO_ADVANCE_MS = 10200;
 const MAX_NARRATION_MS = 22000;
 
-export default function Trailer({ profile, muted, onToggleMute, onDone }: TrailerProps) {
+export default function Trailer({ profile, songControl, onDone }: TrailerProps) {
   const [lineIdx, setLineIdx] = useState(0);
   const [speaking, setSpeaking] = useState(false);
   const [voiceMuted, setVoiceMuted] = useNarrationMuted();
@@ -96,16 +95,11 @@ export default function Trailer({ profile, muted, onToggleMute, onDone }: Traile
 
   return (
     <div className={`${styles.screen} ${styles.trailer} flex min-h-dvh flex-col px-5 pb-6 pt-6`}>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-block rounded-full bg-brand-lime px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-black">
           {profile.source ? 'Public GitHub data' : 'Sample data'}
         </span>
-        <button
-          onClick={onToggleMute}
-          className="rounded-full border border-neutral-700 bg-[#16161E] px-3 py-2 text-[13px] font-bold text-white"
-        >
-          {muted ? 'Music off' : 'Music on'}
-        </button>
+        {songControl}
       </div>
 
       <div className={styles.trailerStage}>

@@ -193,6 +193,7 @@ export default function GlobeView({ data, loading, error, onRetry, focusHandle, 
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
   const select = useCallback((id: string | null, fly = true) => {
+    if (id) setBoardOpen(false);
     setSelectedId(id);
     api.current?.resume(id === null);
     if (id && fly) {
