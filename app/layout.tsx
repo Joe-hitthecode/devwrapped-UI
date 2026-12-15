@@ -10,6 +10,14 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        <script
+          defer
+          src="https://tracklio.fly.dev/tracklio.js"
+          data-site-key="trk_9Su7eXWvqOE0HLBFzhhZcvbOUGvW7g1_ZrmbuSNo_j4"
+          data-api="https://tracklio.fly.dev"
+        />
+      </head>
       <body>{children}</body>
     </html>
   );
