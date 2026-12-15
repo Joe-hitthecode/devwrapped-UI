@@ -11,8 +11,8 @@ const audioCache = new Map<string, string>(); // text -> object URL, so replays 
 // especially) only allow autoplay on an element that a gesture has already played.
 let audio: HTMLAudioElement | null = null;
 let unlocked = false;
-let pending: { text: string; opts?: SpeakOptions } | null = null;
-const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
+let pending: (() => void) | null = null;
+const SILENCE = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 
 function sharedAudio() {
   if (!audio) audio = new Audio();
@@ -20,6 +20,12 @@ function sharedAudio() {
 }
 
 function unlock() {
+  if (pending) {
+    const retry = pending;
+    pending = null;
+    retry();
+    return;
+  }
   if (unlocked) return;
   const player = sharedAudio();
   if (!player.paused) { // narration already playing, so the browser clearly allows it
@@ -29,12 +35,7 @@ function unlock() {
   player.src = SILENCE;
   void player.play().then(() => {
     unlocked = true;
-    player.pause();
-    if (pending) {
-      const retry = pending;
-      pending = null;
-      speak(retry.text, retry.opts);
-    }
+    if (player.src === SILENCE) player.pause();
   }, () => { /* try again on the next gesture */ });
 }
 
@@ -54,13 +55,23 @@ export interface SpeakOptions {
 }
 
 function browserSpeak(text: string, opts?: SpeakOptions) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  if (!('speechSynthesis' in window)) {
+    opts?.onEnd?.();
+    return;
+  }
+  const mine = token;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.rate = opts?.rate ?? 1.05;
   u.pitch = opts?.pitch ?? 1;
-  const done = opts?.onEnd;
-  if (done) u.onend = done;
+  u.onend = () => {
+    if (mine === token) opts?.onEnd?.();
+  };
+  u.onerror = (event) => {
+    if (mine !== token) return;
+    if (event.error === 'not-allowed') pending = () => browserSpeak(text, opts);
+    else opts?.onEnd?.();
+  };
   window.speechSynthesis.speak(u);
 }
 
@@ -97,15 +108,22 @@ export function speak(text: string, opts?: SpeakOptions) {
       const player = sharedAudio();
       player.onended = opts?.onEnd ?? null;
       player.src = url;
-      return player.play();
+      const play = () => {
+        void player.play().then(() => {
+          unlocked = true;
+        }, (error: unknown) => {
+          if (mine !== token) return;
+          if (error instanceof DOMException && error.name === 'NotAllowedError') {
+            pending = play; // Retry synchronously during the next gesture.
+          } else {
+            browserSpeak(text, opts);
+          }
+        });
+      };
+      play();
     })
-    .catch((error: unknown) => {
-      if (mine !== token) return;
-      if (error instanceof DOMException && error.name === 'NotAllowedError') {
-        pending = { text, opts }; // blocked until the user's next tap or key press
-        return;
-      }
-      browserSpeak(text, opts);
+    .catch(() => {
+      if (mine === token) browserSpeak(text, opts);
     });
 }
 
@@ -124,17 +142,19 @@ export function stopSpeak() {
 // ---- Narration mute (persisted, shared across components) ------------------
 
 const MUTE_KEY = 'dev-wrapped-narration-muted';
+let sessionMuted = false;
 const listeners = new Set<() => void>();
 
 function readMuted() {
   try {
     return localStorage.getItem(MUTE_KEY) === '1';
   } catch {
-    return false;
+    return sessionMuted;
   }
 }
 
 export function setNarrationMuted(muted: boolean) {
+  sessionMuted = muted;
   try {
     localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
   } catch {

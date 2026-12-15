@@ -30,7 +30,6 @@ import {
   type RoastIntensity,
 } from '@/lib/sample-data';
 import { music, vibeForPersona } from '@/lib/music';
-import { stopSpeak } from '@/lib/speech';
 import {
   ApiError,
   apiMessage,
@@ -200,11 +199,6 @@ export default function Home() {
       music.stop();
     }
   }, [view, muted, profile.persona, reelIdx, reelFeed]);
-
-  // Never let a voice read leak across screens.
-  useEffect(() => {
-    stopSpeak();
-  }, [view, cardIndex]);
 
   useEffect(() => {
     if (view === 'trailer' || view === 'cards' || view === 'top5' || view === 'share') {

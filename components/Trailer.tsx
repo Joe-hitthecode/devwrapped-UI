@@ -20,7 +20,6 @@ export default function Trailer({ profile, muted, onToggleMute, onDone }: Traile
   const [lineIdx, setLineIdx] = useState(0);
   const [speaking, setSpeaking] = useState(false);
   const [voiceMuted, setVoiceMuted] = useNarrationMuted();
-  const voiceTimer = useRef<number | undefined>(undefined);
   const narrating = useRef(false);
   const timeUp = useRef(false);
   const finished = useRef(false);
@@ -64,16 +63,15 @@ export default function Trailer({ profile, muted, onToggleMute, onDone }: Traile
       timers.forEach((t) => window.clearTimeout(t));
       window.clearTimeout(done);
       window.clearTimeout(cap);
-      window.clearTimeout(voiceTimer.current);
       stopSpeak();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const playVoice = () => {
+    if (voiceMuted) setVoiceMuted(false);
     if (speaking) {
       stopSpeak();
-      window.clearTimeout(voiceTimer.current);
       setSpeaking(false);
       narrating.current = false;
       if (timeUp.current) finish();
@@ -106,7 +104,7 @@ export default function Trailer({ profile, muted, onToggleMute, onDone }: Traile
           onClick={onToggleMute}
           className="rounded-full border border-neutral-700 bg-[#16161E] px-3 py-2 text-[13px] font-bold text-white"
         >
-          {muted ? 'Muted' : 'Sound on'}
+          {muted ? 'Music off' : 'Music on'}
         </button>
       </div>
 
@@ -164,17 +162,18 @@ export default function Trailer({ profile, muted, onToggleMute, onDone }: Traile
           <button
             onClick={() => {
               if (!voiceMuted) {
-                stopSpeak();
                 narrating.current = false;
                 setSpeaking(false);
                 if (timeUp.current) finish();
+              } else {
+                startVoice();
               }
               setVoiceMuted(!voiceMuted);
             }}
-            aria-pressed={voiceMuted}
+            aria-label="Mute host" aria-pressed={voiceMuted}
             className="whitespace-nowrap rounded-full border border-neutral-700 px-3 py-2 text-xs font-bold text-white"
           >
-            {voiceMuted ? 'Voice off' : 'Voice on'}
+            {voiceMuted ? 'Unmute host' : 'Mute host'}
           </button>
         </div>
         <button

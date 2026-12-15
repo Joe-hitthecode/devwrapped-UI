@@ -178,9 +178,13 @@ export default function StoryCards({
       stopSpeak();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i, intensity, voiceMuted]);
+  }, [i, card.speak, voiceMuted]);
 
   const listen = () => {
+    if (voiceMuted) {
+      setVoiceMuted(false);
+      return;
+    }
     if (speaking) {
       stopSpeak();
       setSpeaking(false);
@@ -263,7 +267,7 @@ export default function StoryCards({
 
       <div className={styles.storyFooter}>
         <div className={`${styles.storyAudio} animate-fade-up-delayed-2 mt-4 rounded-2xl border border-neutral-800 bg-[#16161E] p-3`}>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -279,10 +283,10 @@ export default function StoryCards({
                 setVoiceMuted(!voiceMuted);
                 setSpeaking(false);
               }}
-              aria-pressed={voiceMuted}
+              aria-label="Mute host" aria-pressed={voiceMuted}
               className="whitespace-nowrap rounded-full border border-neutral-700 px-3 py-2 text-xs font-bold text-white"
             >
-              {voiceMuted ? 'Voice off' : 'Voice on'}
+              {voiceMuted ? 'Unmute host' : 'Mute host'}
             </button>
             <div className="ml-auto flex gap-1.5">
               {(['gentle', 'honest', 'savage'] as RoastIntensity[]).map((p) => (
@@ -315,7 +319,7 @@ export default function StoryCards({
               }}
               className="rounded-full border border-neutral-700 bg-[#16161E] px-3 py-1.5 text-xs font-bold text-white"
             >
-              {muted ? 'Muted' : 'Sound on'}
+              {muted ? 'Music off' : 'Music on'}
             </button>
           </div>
         </div>
