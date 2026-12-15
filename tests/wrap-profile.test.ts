@@ -104,3 +104,18 @@ test('both image sizes and captions use the selected roast and full persona', ()
     }
   }
 });
+
+test('unlisted featured developers get public images before globe and game requests finish', async (t) => {
+  const { feedHandle, enrichFeed } = await import('../lib/feed-profiles');
+  const linus = { ...entry, color: '#FF6EB1', commits: 3808 };
+  const evan = { ...entry, name: 'Evan You', initials: 'EY', color: '#3DDC97', topRepo: 'void' };
+  const andrew = { ...entry, name: 'Andrew Clark', initials: 'AC', color: '#D9FF4A', topRepo: 'next.js' };
+  assert.equal(feedHandle({ ...linus, handle: 'another' }, []), 'another');
+  assert.equal(feedHandle({ ...linus, color: '#3DDC97' }, []), undefined);
+  assert.equal(feedHandle({ ...linus, initials: 'XX' }, []), undefined);
+  const snapshots: FeedPerson[][] = [];
+  t.mock.method(globalThis, 'fetch', async () => { throw Error('offline'); });
+  await enrichFeed([linus, evan, andrew, { ...entry, name: 'Someone else' }],
+    new AbortController().signal, undefined, (items) => snapshots.push(items));
+  assert.deepEqual(snapshots[0].map((item) => item.handle), ['torvalds', 'yyx990803', 'acdlite', undefined]);
+});

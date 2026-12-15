@@ -93,7 +93,6 @@ export default function Home() {
     try {
       const data = await fetchFeed(AbortSignal.any([request.signal, AbortSignal.timeout(25000)]));
       if (request.signal.aborted) return;
-      setFeed(data);
       setFeedLoading(false);
       await enrichFeed(data, request.signal, publishedWrap.current, setFeed);
     } catch (error) {
