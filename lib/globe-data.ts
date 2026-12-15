@@ -236,6 +236,7 @@ export interface GlobeDev {
   id: string;
   name: string;
   handle: string;
+  avatarUrl?: string;
   initials: string;
   color: string;
   country: string;
@@ -251,6 +252,7 @@ export interface GlobeEntry {
   country: string;
   name: string;
   handle: string;
+  avatarUrl?: string;
   initials: string;
   color: string;
   commits: number;

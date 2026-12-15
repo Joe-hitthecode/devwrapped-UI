@@ -68,68 +68,35 @@
 }
 
 .pin {
-  display: grid;
-  place-items: center;
-  width: 7px;
-  height: 7px;
-  border: 1px solid #ffffffd0;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--pin);
   border-radius: 50%;
   background: var(--pin);
-  box-shadow: 0 0 8px var(--pin), 0 0 2px #000;
+  color: #0b0b0f;
+  box-shadow: 0 0 0 1px #0008, 0 0 8px var(--pin);
   transition: width 0.35s cubic-bezier(0.2, 1.4, 0.4, 1), height 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
-.pin b {
-  color: #0b0b0f;
-  font-size: 0;
-  font-weight: 900;
-  transition: font-size 0.25s ease;
-}
-
 .overlay[data-lod='mid'] .pin {
-  width: 13px;
-  height: 13px;
+  width: 28px;
+  height: 28px;
 }
 
 .overlay[data-lod='near'] .pin {
-  width: 30px;
-  height: 30px;
-  border-width: 2px;
-}
-
-.overlay[data-lod='near'] .pin b {
-  font-size: 0.68rem;
-}
-
-.marker[data-selected='true'] {
-  z-index: 3;
-}
-
-.marker[data-selected='true'] .pin {
   width: 34px;
   height: 34px;
-  border-color: #fff;
-  box-shadow: 0 0 0 4px #ffffff40, 0 0 24px var(--pin);
 }
 
-.marker[data-selected='true'] .pin b {
-  font-size: 0.74rem;
-}
+.marker[data-you='true'] { z-index: 3; }
+.marker[data-selected='true'] { z-index: 4; }
 
-.marker[data-you='true'] {
-  z-index: 4;
-}
-
+.marker[data-selected='true'] .pin,
 .marker[data-you='true'] .pin {
-  width: 34px;
-  height: 34px;
-  border: 2px solid #fff;
-  background: linear-gradient(135deg, var(--pin), #fff);
-  box-shadow: 0 0 22px var(--pin), 0 0 2px #000;
-}
-
-.marker[data-you='true'] .pin b {
-  font-size: 0.74rem;
+  width: 40px;
+  height: 40px;
+  border-color: #fff;
+  box-shadow: 0 0 0 3px var(--pin), 0 0 22px var(--pin);
 }
 
 .marker[data-you='true']::before,

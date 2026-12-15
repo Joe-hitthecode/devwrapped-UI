@@ -10,6 +10,7 @@ import {
   flagEmoji,
 } from '@/lib/globe-data';
 import type { GlobeResponse } from '@/lib/devwrapped-api';
+import { GitHubAvatar } from './GitHubIdentity';
 import TopLanguage from './TopLanguage';
 import styles from './GlobeView.module.css';
 
@@ -79,7 +80,7 @@ function CountUp({ value, reduced, delay = 0 }: { value: number; reduced: boolea
   return <>{num(shown)}</>;
 }
 
-type Marker = { x: number; y: number; visible: boolean };
+type Marker = { x: number; y: number; radius: number; visible: boolean };
 type Tween = {
   start: number;
   duration: number;
@@ -365,11 +366,11 @@ export default function GlobeView({ data, loading, error, onRetry, focusHandle, 
       const x = clientX - rect.left;
       const y = clientY - rect.top;
       let best: string | null = null;
-      let bestDistance = camera.position.length() < 1.9 ? 20 : 14;
+      let bestDistance = Infinity;
       for (const [id, marker] of markers) {
         if (!marker.visible) continue;
         const distance = Math.hypot(marker.x - x, marker.y - y);
-        if (distance < bestDistance) {
+        if (distance <= marker.radius && distance < bestDistance) {
           bestDistance = distance;
           best = id;
         }
@@ -486,7 +487,8 @@ export default function GlobeView({ data, loading, error, onRetry, focusHandle, 
         el.dataset.hidden = 'false';
         el.style.opacity = String(Math.min(1, (facing - 1) / 0.1));
         el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-        markers.set(dev.id, { x, y, visible: true });
+        const radius = dev.you || dev.id === selectedRef.current || lod === 'near' ? 20 : 14;
+        markers.set(dev.id, { x, y, radius, visible: true });
       }
 
       renderer.render(scene, camera);
@@ -612,9 +614,7 @@ export default function GlobeView({ data, loading, error, onRetry, focusHandle, 
             data-hidden="true"
             style={{ '--pin': dev.color } as CSSProperties}
           >
-            <span className={styles.pin}>
-              <b>{dev.initials}</b>
-            </span>
+            <GitHubAvatar handle={dev.handle} src={dev.avatarUrl} className={styles.pin} />
             {dev.you && <span className={styles.youTag}>YOU</span>}
           </span>
         ))}
@@ -685,7 +685,7 @@ export default function GlobeView({ data, loading, error, onRetry, focusHandle, 
                       }}
                     >
                       <span className={styles.dropRank}>{rankOf.get(dev.id) ?? '—'}</span>
-                      <span className={styles.dropAvatar}>{dev.initials}</span>
+                      <GitHubAvatar handle={dev.handle} src={dev.avatarUrl} className={styles.dropAvatar} />
                       <span className={styles.dropName}>
                         {dev.name}{dev.you && <em>you</em>}
                         <small>{country && `${flagEmoji(country.code)} ${country.name}`}</small>
@@ -803,7 +803,7 @@ export default function GlobeView({ data, loading, error, onRetry, focusHandle, 
         {selected ? (
           <section className={styles.card} key={selected.id} style={{ '--pin': selected.color } as CSSProperties}>
             <button type="button" className={styles.cardClose} aria-label="Close profile" onClick={() => select(null)}>×</button>
-            <span className={styles.cardAvatar}>{selected.initials}</span>
+            <GitHubAvatar handle={selected.handle} src={selected.avatarUrl} className={styles.cardAvatar} />
             <div className={styles.cardBody}>
               {rankOf.has(selected.id) && <p className={styles.cardRank}>#{rankOf.get(selected.id)} in the world</p>}
               <h3>{selected.name}{selected.you && <em>you</em>}</h3>
@@ -898,7 +898,7 @@ function LeaderRow({ dev, pin, max, active, onPick }: {
       style={{ '--pin': pin?.color ?? '#7AB8FF', '--fill': `${Math.max(6, (dev.commits / Math.max(1, max)) * 100)}%` } as CSSProperties}
     >
       <span className={styles.rank}>{rank}</span>
-      <span className={styles.rowAvatar}>{pin?.initials ?? dev.name.slice(0, 2).toUpperCase()}</span>
+      <GitHubAvatar handle={dev.handle} src={pin?.avatarUrl} className={styles.rowAvatar} />
       <span className={styles.rowText}>
         <strong>{dev.name}{pin?.you && <em>you</em>}</strong>
         <small>{country && `${flagEmoji(country.code)} ${country.name}`}</small>
