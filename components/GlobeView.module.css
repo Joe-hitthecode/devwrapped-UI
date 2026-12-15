@@ -1323,7 +1323,7 @@
     font-weight: 900;
   }
 
-  .board[data-open='false'] > :not(.boardToggle),
+  .board[data-open='false'] > :is(.boardHead, .rows),
   .board[data-open='true'] ~ :is(.dock, .controls) { display: none; }
   .board[data-open='true'] { max-height: 55dvh; overflow-y: auto; }
   .board > * { flex: none; }
@@ -1340,6 +1340,56 @@
     margin-inline: calc(-1 * var(--edge));
     height: calc(2.25rem + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@media (max-width: 950px) and (orientation: landscape) {
+  .board[data-open='false'] > :not(.boardToggle) { display: none; }
+}
+
+@media (max-width: 950px) and (orientation: portrait) {
+  .root {
+    grid-template-rows: auto auto auto minmax(7rem, 1fr) auto auto auto;
+    grid-template-areas:
+      "title title"
+      "stats stats"
+      "languages languages"
+      ". ."
+      "dock controls"
+      "board board"
+      "ticker ticker";
+    gap: 0.4rem;
+  }
+
+  .titleTop { font-size: clamp(0.95rem, 4.2vw, 1.45rem); }
+  .titleBottom { font-size: clamp(1.2rem, 5.5vw, 1.8rem); }
+  .tile:nth-child(n) { padding: 0.4rem 0.5rem; }
+  .tileLabel { font-size: clamp(0.65rem, 2.6vw, 0.72rem); }
+  .tile strong { font-size: clamp(0.95rem, 4.2vw, 1.2rem); }
+  .tileCountry strong, .cardBody dd { font-size: 0.88rem; }
+  .tile small { font-size: 0.7rem; }
+  .card { padding: 0.7rem; }
+  .cardBody h3 { font-size: clamp(0.95rem, 3.8vw, 1.1rem); }
+  .cardMeta { font-size: 0.78rem; }
+  .boardHead h2 { font-size: 1rem; }
+  .boardToggle { font-size: 0.88rem; }
+
+  /* Keep the languages near the totals while the commit leaderboard is collapsed. */
+  .board[data-open='false'] { display: contents; }
+  .board[data-open='false'] > section {
+    grid-area: languages;
+    z-index: 5;
+    background: #100d1ae6;
+    border-color: var(--glass-line);
+  }
+  .board[data-open='false'] > .boardToggle {
+    grid-area: board;
+    position: relative;
+    top: auto;
+    z-index: 5;
+    padding-inline: 0.9rem;
+    border: 1px solid var(--glass-line);
+    border-radius: 1rem;
   }
 }
 

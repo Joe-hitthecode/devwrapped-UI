@@ -11,7 +11,7 @@ export type GitHubProfile = DevProfile & {
   publicRepos: number;
 };
 
-type Narration = Pick<DevProfile, 'personaLine' | 'roasts' | 'quest'>;
+type Narration = Pick<DevProfile, 'persona' | 'personaLine' | 'roasts' | 'quest' | 'aiGenerated'>;
 
 export interface GlobeResponse {
   stats: { developers: number; commits: number; projects: number; topCountry: string | null };
@@ -49,7 +49,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export function fetchProfile(handle: string, signal: AbortSignal) {
-  return request<GitHubProfile>(`profile/${encodeURIComponent(handle)}`, { signal });
+  return request<GitHubProfile>(`profile/${encodeURIComponent(handle)}`, { signal, cache: 'no-store' });
 }
 
 export function fetchNarration(handle: string, signal: AbortSignal) {

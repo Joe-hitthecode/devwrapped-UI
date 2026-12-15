@@ -119,7 +119,7 @@ export function drawShareCard(
   // Name.
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `800 ${Math.round(72 * s)}px Arial, sans-serif`;
-  ctx.fillText(profile.name, cx, H * 0.37);
+  ctx.fillText(profile.name, cx, H * 0.37, W - 2 * pad);
 
   // Divider.
   ctx.fillStyle = '#3DDC97';
@@ -149,19 +149,40 @@ export function drawShareCard(
     ctx.textAlign = 'right';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = `800 ${Math.round(34 * s)}px Arial, sans-serif`;
-    ctx.fillText(value, W - pad, ry, W - 2 * pad - 380 * s);
+    const available = W - 2 * pad - (label === 'PERSONA' ? 180 : 290) * s;
+    if (label === 'PERSONA' && ctx.measureText(value).width > available) {
+      ctx.font = `800 ${Math.round(25 * s)}px Arial, sans-serif`;
+      const lines = wrapText(ctx, value, available);
+      if (lines.length === 2) {
+        ctx.fillText(lines[0], W - pad, ry - 14 * s, available);
+        ctx.fillText(lines[1], W - pad, ry + 13 * s, available);
+      } else {
+        ctx.fillText(value, W - pad, ry, available);
+      }
+    } else {
+      ctx.fillText(value, W - pad, ry, available);
+    }
     ry += 62 * s;
   });
 
   // Roast, wrapped, in pink italic.
   ctx.textAlign = 'center';
   ctx.fillStyle = '#F6339A';
-  ctx.font = `italic 700 ${Math.round(40 * s)}px Georgia, serif`;
-  const roastLines = wrapText(ctx, `"${profile.roasts[intensity]}"`, W - pad * 2);
-  let roastY = H * 0.82;
-  roastLines.forEach((line) => {
-    ctx.fillText(line, cx, roastY);
-    roastY += 54 * s;
+  // Fit the complete generated roast between the persona row and the footer.
+  const width = W - 2 * pad;
+  const start = ry - 62 * s + 22 * s;
+  const space = H * 0.92 - start;
+  let size = 40 * s;
+  let roastLines: string[];
+  do {
+    ctx.font = `italic 700 ${size}px Georgia, serif`;
+    roastLines = wrapText(ctx, `“${profile.roasts[intensity]}”`, width);
+    if (roastLines.length * size * 1.2 <= space || size <= 14) break;
+    size -= 1;
+  } while (true);
+  const lineHeight = Math.min(size * 1.2, space / roastLines.length);
+  roastLines.forEach((line, index) => {
+    ctx.fillText(line, cx, start + (index + 0.85) * lineHeight, width);
   });
 
   // Footer.
@@ -173,7 +194,8 @@ export function drawShareCard(
 export function shareCaption(profile: DevProfile, intensity: RoastIntensity): string {
   return (
     `My 2026 in code: ${fmt(profile.totalContrib)} contributions, ${fmt(profile.commits)} commits. ` +
-    `${profile.topRepo} was home base and ${profile.topLang} ruled the year. ` +
+    `${profile.persona}. ${profile.personaLine} ` +
+    (profile.topRepo && profile.topLang ? `${profile.topRepo} was home base and ${profile.topLang} ruled the year. ` : '') +
     `${profile.roasts[intensity]} #DevWrapped2026`
   );
 }

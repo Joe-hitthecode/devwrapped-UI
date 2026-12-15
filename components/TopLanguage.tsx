@@ -24,8 +24,8 @@ export default function TopLanguage() {
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
 
   return (
-    <section className={styles.panel} aria-label="Top programming language" aria-busy={!result}>
-      <p className={styles.label}>Top language</p>
+    <section className={styles.panel} aria-label="Top programming languages" aria-busy={!result}>
+      <p className={styles.label}>Top languages</p>
       {!result && (
         <div className={styles.skeleton} aria-hidden="true">
           <i /><i /><i />

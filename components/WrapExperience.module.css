@@ -433,3 +433,14 @@
     transition: none;
   }
 }
+
+.storyHeadline .storyBig[data-persona='true'] {
+  font-size: clamp(2rem, 8vw, 3.75rem);
+  line-height: 1.05;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .storyHeadline .storyBig[data-persona='true'] { font-size: clamp(2rem, 4.3vw, 4rem); }
+}

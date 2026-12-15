@@ -23,11 +23,12 @@ import ShareCard from '@/components/ShareCard';
 const GlobeView = dynamic(() => import('@/components/GlobeView'), { ssr: false });
 import wrapStyles from '@/components/WrapExperience.module.css';
 import {
-  resolveProfile,
   type DevProfile,
   type FeedPerson,
   type RoastIntensity,
 } from '@/lib/sample-data';
+import { loadWrap } from '@/lib/wrap-profile';
+import { enrichFeed } from '@/lib/feed-profiles';
 import { music, vibeForPersona } from '@/lib/music';
 import {
   ApiError,
@@ -35,8 +36,6 @@ import {
   deleteGlobeEntry,
   fetchFeed,
   fetchGlobe,
-  fetchNarration,
-  fetchProfile,
   loadOwnerToken,
   publishWrap,
   putGlobeEntry,
@@ -52,9 +51,6 @@ const LANDING_THEME_KEY = 'dev-wrapped-landing-theme';
 
 export default function Home() {
   const [view, setView] = useState<View>('landing');
-  const [profileKey, setProfileKey] = useState('you');
-  const [customName, setCustomName] = useState('');
-  const [profileAccent, setProfileAccent] = useState<string>();
   const [liveProfile, setLiveProfile] = useState<DevProfile | null>(null);
   const [githubLoading, setGitHubLoading] = useState(false);
   const [githubError, setGitHubError] = useState('');
@@ -67,14 +63,13 @@ export default function Home() {
   const [landingMusicMuted, setLandingMusicMuted] = useState(false);
   const [landingSong, setLandingSong] = useState<ThemeSong>('slow-experience');
   const [landingTheme, setLandingTheme] = useState<LandingTheme>('system');
-  const [publishedWrap, setPublishedWrap] = useState<{ profile: DevProfile; defaultLine: string } | null>(null);
-  const defaultLine = useRef('');
+  const publishedWrap = useRef<DevProfile | undefined>(undefined);
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [feedLoading, setFeedLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
   const feedRequest = useRef<AbortController | null>(null);
   const [reelIdx, setReelIdx] = useState(0);
-  const [reelFeed, setReelFeed] = useState<FeedItem[]>([]);
+
   const [globe, setGlobe] = useState<GlobeResponse | null>(null);
   const [globeLoading, setGlobeLoading] = useState(true);
   const [globeError, setGlobeError] = useState('');
@@ -95,7 +90,10 @@ export default function Home() {
     setFeedError('');
     try {
       const data = await fetchFeed(AbortSignal.any([request.signal, AbortSignal.timeout(25000)]));
-      if (!request.signal.aborted) setFeed(data);
+      if (request.signal.aborted) return;
+      setFeed(data);
+      setFeedLoading(false);
+      await enrichFeed(data, request.signal, publishedWrap.current, setFeed);
     } catch (error) {
       if (!request.signal.aborted) setFeedError(apiMessage(error, 'Could not load the wrap feed.'));
     } finally {
@@ -123,8 +121,9 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    void refreshFeed();
+    const timer = window.setTimeout(() => void refreshFeed(), 0);
     return () => {
+      window.clearTimeout(timer);
       feedRequest.current?.abort();
       globeRequest.current?.abort();
       githubRequest.current?.abort();
@@ -156,27 +155,19 @@ export default function Home() {
     }
   }, []);
 
-  const profile = useMemo(() => {
-    if (liveProfile) return liveProfile;
-    const resolved = resolveProfile(profileKey, customName);
-    return profileAccent ? { ...resolved, color: profileAccent } : resolved;
-  }, [profileKey, customName, profileAccent, liveProfile]);
-
-  const visibleFeed = useMemo(() => {
-    if (!publishedWrap) return feed;
-    const { profile: published, defaultLine: line } = publishedWrap;
-    const matches = feed.filter((item) => item.name === published.name && item.initials === published.initials &&
-      item.commits === published.commits && item.color === published.color &&
-      item.persona === published.persona && item.topRepo === published.topRepo &&
-      item.topLang === published.topLang && item.line === line);
-    if (matches.length !== 1) return feed;
-    return feed.map((item) => item === matches[0] ? { ...item, you: true } : item);
-  }, [feed, publishedWrap]);
+  const profile = liveProfile;
+  const visibleFeed = useMemo(() => feed.map((item) => {
+    if (!item.handle) return item;
+    const you = !!tokenFor(item.handle) || publishedWrap.current?.handle.toLowerCase() === item.handle.toLowerCase();
+    const sameWrap = liveProfile?.handle.toLowerCase() === item.handle.toLowerCase() &&
+      item.topRepo === liveProfile.topRepo && item.commits === liveProfile.commits;
+    return sameWrap ? { ...item, you, persona: liveProfile.persona, line: liveProfile.personaLine } : { ...item, you };
+  }), [feed, tokenFor, liveProfile]);
 
   const liveHandle = liveProfile?.handle;
   const globeCountry = liveHandle ? globe?.devs.find((dev) => dev.handle === liveHandle)?.country : undefined;
   const hasToken = !!liveHandle && !!tokenFor(liveHandle);
-  const published = hasToken || (!!liveHandle && publishedWrap?.profile.handle === liveHandle);
+  const published = hasToken || (!!liveHandle && publishedWrap.current?.handle === liveHandle);
 
   useEffect(() => {
     if (view === 'top5' && liveHandle && !globeRequest.current) void refreshGlobe();
@@ -201,15 +192,15 @@ export default function Home() {
   useEffect(() => {
     if (muted) {
       music.stop();
-    } else if (view === 'cards') {
+    } else if (view === 'cards' && profile) {
       music.startLofi(vibeForPersona(profile.persona));
-    } else if (view === 'reels' && reelFeed.length) {
-      const person = reelFeed[reelIdx % reelFeed.length];
+    } else if (view === 'reels' && visibleFeed.length) {
+      const person = visibleFeed[reelIdx % visibleFeed.length];
       music.startLofi(vibeForPersona(person.persona));
     } else {
       music.stop();
     }
-  }, [view, muted, profile.persona, reelIdx, reelFeed]);
+  }, [view, muted, profile?.persona, reelIdx, visibleFeed]);
 
   useEffect(() => {
     if (view === 'trailer' || view === 'cards' || view === 'top5' || view === 'share') {
@@ -234,13 +225,12 @@ export default function Home() {
   const publish = async () => {
     if (!liveProfile || publishing || pinBusy) return;
     const current = liveProfile;
-    const line = defaultLine.current;
     setPublishing(true);
     setPublishError('');
     try {
       const { ownerToken } = await publishWrap(current.handle);
       rememberToken(current.handle, ownerToken);
-      setPublishedWrap({ profile: current, defaultLine: line });
+      publishedWrap.current = current;
       setPinError('');
       void refreshFeed();
       void refreshGlobe();
@@ -312,40 +302,31 @@ export default function Home() {
     setGitHubError('');
   };
 
-  const startWrap = (key: string, name?: string, accent?: string) => {
-    cancelProfileRequest();
-    setLiveProfile(null);
-    setProfileKey(key);
-    setCustomName(name ?? '');
-    setProfileAccent(accent);
-    setCardIndex(0);
-    setView('trailer');
-  };
-
-  const startGitHubWrap = async (username: string) => {
-    cancelProfileRequest();
+  const startGitHubWrap = useCallback(async (username: string | null) => {
+    if (githubRequest.current) return;
+    if (username !== null && !username.trim()) {
+      setGitHubError('Enter a GitHub username.');
+      return;
+    }
     const request = new AbortController();
     githubRequest.current = request;
     setGitHubLoading(true);
+    setGitHubError('');
     setPublishError('');
     setPinError('');
+    let opened = false;
     try {
-      const data = await fetchProfile(username, AbortSignal.any([request.signal, AbortSignal.timeout(30000)]));
-      if (request.signal.aborted) return;
-      defaultLine.current = data.personaLine;
-      setLiveProfile({ ...data, source: 'github' });
-      setGitHubLoading(false);
-      setCardIndex(0);
-      setView('trailer');
-
-      try {
-        const narration = await fetchNarration(data.handle, AbortSignal.any([request.signal, AbortSignal.timeout(25000)]));
-        if (!request.signal.aborted) {
-          setLiveProfile((current) => current?.handle === data.handle ? { ...current, ...narration } : current);
-        }
-      } catch {
-        // The profile already contains default narration.
-      }
+      await loadWrap(username, request.signal, (data) => {
+        setLiveProfile({ ...data, source: 'github' });
+        if (opened) return;
+        opened = true;
+        setGitHubLoading(false);
+        setCardIndex(0);
+        setView('trailer');
+        const url = new URL(window.location.href);
+        url.searchParams.set('wrap', data.handle);
+        window.history.replaceState(window.history.state, '', url);
+      });
     } catch (error) {
       if (!request.signal.aborted) {
         const missing = error instanceof ApiError && (error.status === 404 ||
@@ -359,18 +340,32 @@ export default function Home() {
         setGitHubLoading(false);
       }
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const handle = params.get('wrap');
+    if (!handle || !/^[a-z0-9-]{1,39}$/i.test(handle)) return;
+    const roast = params.get('roast');
+    if (roast === 'gentle' || roast === 'honest' || roast === 'savage') setIntensity(roast);
+    // Strict Mode cleans up the first mount before a shared link starts fetching.
+    const timer = window.setTimeout(() => void startGitHubWrap(handle), 0);
+    return () => window.clearTimeout(timer);
+  }, [startGitHubWrap]);
 
   const openReels = (idx: number) => {
     if (!visibleFeed.length) return;
     cancelProfileRequest();
-    setReelFeed(visibleFeed);
     setReelIdx(idx);
     setView('reels');
   };
 
   const goHome = () => {
     cancelProfileRequest();
+    const url = new URL(window.location.href);
+    url.searchParams.delete('wrap');
+    url.searchParams.delete('roast');
+    window.history.replaceState(window.history.state, '', url);
     setView('landing');
     setCardIndex(0);
   };
@@ -404,8 +399,8 @@ export default function Home() {
             feedLoading={feedLoading}
             feedError={feedError}
             onRetryFeed={refreshFeed}
-            onWrap={startWrap}
             onGitHubWrap={startGitHubWrap}
+            onCancel={cancelProfileRequest}
             githubLoading={githubLoading}
             githubError={githubError}
             onOpenReels={openReels}
@@ -444,25 +439,21 @@ export default function Home() {
   if (view === 'reels') {
     return (
       <Reels
-        feed={reelFeed}
+        feed={visibleFeed}
         index={reelIdx}
         onIndexChange={setReelIdx}
         muted={muted}
         onToggleMute={() => setMuted((m) => !m)}
         onClose={goHome}
         onFullWrap={(person) => {
-          if (person.you && publishedWrap) {
-            setLiveProfile(publishedWrap.profile);
-            defaultLine.current = publishedWrap.defaultLine;
-            setCardIndex(0);
-            setView('trailer');
-          } else {
-            goHome();
-          }
+          goHome();
+          if (person.handle) void startGitHubWrap(person.handle);
         }}
       />
     );
   }
+
+  if (!profile) return null;
 
   const songControl = (
     <button
@@ -492,7 +483,12 @@ export default function Home() {
             index={cardIndex}
             onIndexChange={setCardIndex}
             intensity={intensity}
-            onIntensityChange={setIntensity}
+            onIntensityChange={(next) => {
+              setIntensity(next);
+              const url = new URL(window.location.href);
+              url.searchParams.set('roast', next);
+              window.history.replaceState(window.history.state, '', url);
+            }}
             muted={muted}
             onToggleMute={() => setMuted((m) => !m)}
             onFinish={() => setView('top5')}

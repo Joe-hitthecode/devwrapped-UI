@@ -41,7 +41,10 @@ export default function ShareCard({ profile, intensity, onBack }: ShareCardProps
   };
 
   const shareFacebook = () => {
-    const url = encodeURIComponent(window.location.href);
+    const link = new URL('/', window.location.origin);
+    link.searchParams.set('wrap', profile.handle);
+    link.searchParams.set('roast', intensity);
+    const url = encodeURIComponent(link.href);
     window.open(
       `https://www.facebook.com/sharer/sharer.php?u=${url}`,
       '_blank',
@@ -124,7 +127,7 @@ export default function ShareCard({ profile, intensity, onBack }: ShareCardProps
               Instagram has no web share button, so download the card above and post
               it from your phone. Copy the caption below to paste with it.
             </p>
-            <p className="rounded-xl bg-black/40 p-3 text-[13px] leading-relaxed text-neutral-300">
+            <p className="rounded-xl bg-black/40 p-3 [overflow-wrap:anywhere] text-[13px] leading-relaxed text-neutral-300">
               {shareCaption(profile, intensity)}
             </p>
             <div className="mt-3 flex gap-2">

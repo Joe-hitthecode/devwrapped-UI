@@ -74,7 +74,11 @@ export const VIBES: Record<string, Vibe> = {
 };
 
 export function vibeForPersona(persona: string): Vibe {
-  return VIBES[persona] ?? VIBES['Night Owl'];
+  if (Object.hasOwn(VIBES, persona)) return VIBES[persona];
+  let hash = 0;
+  for (const char of persona) hash = (Math.imul(31, hash) + char.codePointAt(0)!) >>> 0;
+  const tracks = Object.values(VIBES);
+  return tracks[hash % tracks.length];
 }
 
 class MusicEngine {
@@ -83,7 +87,7 @@ class MusicEngine {
   private modeBus: GainNode | null = null;
   private shortNoise: AudioBuffer | null = null;
   private mode: 'lofi' | null = null;
-  private vibeName: string | null = null;
+  private vibe: Vibe | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private step = 0;
   private nextTime = 0;
@@ -161,7 +165,7 @@ class MusicEngine {
       this.modeBus = null;
     }
     this.mode = null;
-    this.vibeName = null;
+    this.vibe = null;
   }
 
   /** Stop all music immediately. */
@@ -290,7 +294,8 @@ class MusicEngine {
 
   private scheduleBeat() {
     if (this.mode !== 'lofi' || !this.ctx) return;
-    const vibe = VIBES[this.vibeName as string] ?? VIBES['Night Owl'];
+    const vibe = this.vibe;
+    if (!vibe) return;
     const spb = 60 / vibe.bpm / 4;
     const barDur = spb * 16;
     while (this.nextTime < this.ctx.currentTime + 0.3) {
@@ -313,13 +318,13 @@ class MusicEngine {
 
   /** Start (or keep) the lofi loop for a vibe. Restarts only on vibe change. */
   startLofi(vibe: Vibe) {
-    if (this.mode === 'lofi' && this.vibeName === vibe.name) return;
+    if (this.mode === 'lofi' && this.vibe === vibe) return;
     if (!this.ensure() || !this.ctx) return;
     this.stopScheduler();
     const bus = this.newBus();
     if (!bus) return;
     this.mode = 'lofi';
-    this.vibeName = vibe.name;
+    this.vibe = vibe;
     this.step = 0;
     this.nextTime = this.ctx.currentTime + 0.1;
     this.startCrackle();

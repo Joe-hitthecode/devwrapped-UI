@@ -3,6 +3,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { fmt, type DevProfile } from '@/lib/sample-data';
 import { speak, stopSpeak, useNarrationMuted } from '@/lib/speech';
+import { GitHubAvatar } from './GitHubIdentity';
 import styles from './WrapExperience.module.css';
 
 interface TrailerProps {
@@ -30,22 +31,22 @@ export default function Trailer({ profile, songControl, onDone }: TrailerProps) 
 
   const lines = [
     <>In a year where one developer pushed <em>{fmt(profile.commits)} times</em>...</>,
-    <>Across <em>{profile.repos} repos</em>. Mostly in <em>{profile.topLang}</em>.</>,
-    <>One repo ruled them all: <em>{profile.topRepo}</em>.</>,
+    <>Across <em>{profile.repos} repos</em>. {profile.topLang && <>Mostly in <em>{profile.topLang}</em>.</>}</>,
+    profile.topRepo ? <>One repo ruled them all: <em>{profile.topRepo}</em>.</> : <>No top repository this year.</>,
     <>And the world noticed. <em>{fmt(profile.stars)} stars</em>.</>,
     <>This is {profile.name}’s 2026.</>,
   ];
   const beats = [
     [fmt(profile.commits), 'Commits'],
     [fmt(profile.repos), 'Repositories'],
-    [profile.topRepo, 'Top repository'],
+    [profile.topRepo || '—', 'Top repository'],
     [fmt(profile.stars), 'Stars'],
-    [profile.initials, profile.name],
+    [<GitHubAvatar key={profile.handle} handle={profile.handle} src={profile.avatarUrl} className="mx-auto h-20 w-20" />, profile.name],
   ];
   const beat = Math.max(0, lineIdx - 1);
   const orbitStart = Array.from(profile.handle).reduce((angle, letter) => angle + letter.charCodeAt(0), 0);
 
-  const script = `In a year where one developer pushed ${profile.commits} times. Across ${profile.repos} repos. Mostly in ${profile.topLang}. One repo ruled them all: ${profile.topRepo}. And the world noticed. ${profile.stars} stars. This is ${profile.name}s 2026.`;
+  const script = `In a year where one developer pushed ${profile.commits} times. Across ${profile.repos} repos. ${profile.topLang ? `Mostly in ${profile.topLang}.` : ''} ${profile.topRepo ? `One repo ruled them all: ${profile.topRepo}.` : 'No top repository this year.'} And the world noticed. ${profile.stars} stars. This is ${profile.name}s 2026.`;
 
   useEffect(() => {
     const timers = LINE_DELAYS.map((delay, i) =>

@@ -144,6 +144,23 @@ body {
   letter-spacing: 0.115em;
 }
 
+.landing-feed-card {
+  width: min(18rem, calc(100vw - 3.5rem));
+  background-image: radial-gradient(ellipse at top left, color-mix(in srgb, var(--feed-accent) 12%, transparent), transparent 65%);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.landing-feed-photo { box-shadow: 0 0 0 2px var(--landing-surface), 0 0 0 4px var(--feed-accent); }
+.landing-feed-card > :last-child { width: 100%; border-color: var(--landing-divider); }
+.landing-feed-marquee { scrollbar-width: thin; scrollbar-color: var(--landing-divider) transparent; }
+.landing-feed-marquee:has(:focus-visible) .landing-feed-track { animation: none; }
+@media (hover: none) {
+  .landing-feed-marquee .landing-feed-track { animation: none; }
+  .landing-feed-marquee { scroll-snap-type: x proximity; }
+  .landing-feed-card { scroll-snap-align: start; }
+  .landing-feed-card[aria-hidden] { display: none; }
+}
+
 .landing-feed-name {
   font-size: 1rem;
   line-height: 1.25;
@@ -168,12 +185,6 @@ body {
   to {
     transform: translateX(0);
   }
-}
-
-.landing-feed-metric {
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  font-variant-numeric: tabular-nums;
 }
 
 .landing-about,
@@ -219,10 +230,6 @@ body {
   }
 
   .landing-section-label,
-  .landing-feed-metric {
-    font-size: 0.75rem;
-  }
-
   .landing-feed-name {
     font-size: 0.9375rem;
   }
@@ -242,27 +249,6 @@ body {
   .landing-wrap-entry :is(input, button),
   .landing-content .btn-feed {
     padding-block: 0.5rem;
-  }
-
-  .landing-content .landing-feed-card {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 0.3rem 0.4rem;
-    padding: 0.5rem;
-  }
-
-  .landing-content .landing-feed-avatar {
-    width: 1.65rem;
-    height: 1.65rem;
-    margin-bottom: 0;
-    font-size: 0.7rem;
-  }
-
-  .landing-content .landing-feed-badge {
-    grid-column: 1 / -1;
-    justify-self: start;
-    margin-top: 0;
   }
 
   .landing-content .landing-about {

@@ -29,3 +29,40 @@
 @media (prefers-reduced-motion: reduce) { .skeleton i { animation: none; } }
 @media (max-width: 950px) { .name { white-space: normal; overflow-wrap: anywhere; } }
 @media (max-width: 380px) { .list li { grid-template-columns: minmax(0, 4.2rem) 1fr 2.2rem; } }
+
+@media (max-width: 950px) and (orientation: portrait) {
+  .panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.6rem;
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0.5rem 0.65rem;
+  }
+  .label { margin: 0; font-size: 0.65rem; letter-spacing: 0.05em; }
+  .top { margin: 0; gap: 0.25rem; }
+  .top strong { font-size: 0.88rem; }
+  .top span { font-size: 0.7rem; }
+  .list, .skeleton, .state { flex: 1 0 100%; min-width: 0; }
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.3rem 0.9rem;
+  }
+  .list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.12rem 0.25rem;
+    font-size: 0.72rem;
+    line-height: 1.25;
+  }
+  .bar { grid-column: 1 / -1; grid-row: 2; height: 0.2rem; }
+  .pct { grid-column: 2; grid-row: 1; }
+  .state { margin: 0; font-size: 0.75rem; }
+  .skeleton { margin: 0; gap: 0.3rem; }
+  .skeleton i:first-child { height: 0.9rem; }
+}
+
+@media (min-width: 620px) and (max-width: 950px) and (orientation: portrait) {
+  .list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}

@@ -96,7 +96,13 @@ function buildCards(d: DevProfile, intensity: RoastIntensity): Card[] {
       )}. Every great year is half writing, half deleting.`,
       speak: `You added ${d.linesAdded} lines of code and removed ${d.linesRemoved}. Half writing, half deleting.`,
     },
-    {
+    d.followers !== undefined ? {
+      kicker: 'The audience',
+      big: fmt(d.followers),
+      title: 'GitHub followers',
+      body: 'Your public follower count on GitHub today.',
+      speak: `You have ${fmt(d.followers)} followers on GitHub.`,
+    } : {
       kicker: 'The audience',
       big: `+${fmt(d.followersGained)}`,
       title: 'new followers in 2026',
@@ -240,6 +246,7 @@ export default function StoryCards({
               {card.kicker}
             </p>
             <h2
+              data-persona={i === 1}
               className={`${styles.storyBig} mt-3.5 text-[52px] font-black leading-none tracking-tight ${
                 card.roast ? 'roast-glow' : 'animate-pop'
               }`}

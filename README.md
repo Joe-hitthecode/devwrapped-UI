@@ -2,13 +2,13 @@
 
 A year-in-review app for GitHub users, built for Netlify Unwrapped Track 2
 (year in review). Next.js 15 App Router, TypeScript, Tailwind CSS, static
-export backed by the Dev Wrapped API. Featured profiles
-use sample data.
+export backed by the Dev Wrapped API. Featured developers, random draws, and username searches all load live GitHub wraps.
 
 ## Run it
 
 ```bash
 npm ci
+npm run test:profiles
 npm run dev        # http://localhost:3000
 ```
 
@@ -30,9 +30,17 @@ origin, including localhost or a deploy preview, need CORS support from the
 configured backend. Keep `GITHUB_TOKEN` and database credentials in the
 backend project.
 
-A username submission fetches the GitHub wrap and then requests narration.
-The default narration stays visible if the narration request fails. Publishing
-adds the wrap to the public feed and saves an owner token in the current
+Shared links use `?wrap=handle&roast=honest`. The client fetches the backend
+profile on each visit. Only an explicit `aiGenerated: false` triggers a single
+background narration retry. The original wrap remains usable throughout.
+
+Feed cards use `handle` or `username` to request public stats from the game API.
+Legacy entries can be matched to unique public globe pins by name, initials,
+commit count and color. The Octocat demo has a known public handle. For reliable
+coverage of future unpinned developers, include `handle` on every feed row.
+Unresolved entries retain their published wrap without speculative stats.
+
+Publishing adds the wrap to the public feed and saves an owner token in the current
 browser. Publishing again replaces that token. The token authorizes adding,
 moving, and removing a pin for that wrap.
 

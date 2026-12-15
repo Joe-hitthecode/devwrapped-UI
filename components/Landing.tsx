@@ -1,16 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { DEVS, FEATURED_KEYS, fmt, type FeedPerson } from '@/lib/sample-data';
+import { FeedStats, GitHubAvatar } from './GitHubIdentity';
+import { DEVS, FEATURED_KEYS, type FeedPerson } from '@/lib/sample-data';
 
 interface LandingProps {
   feed: (FeedPerson & { you?: boolean })[];
   feedLoading: boolean;
   feedError: string;
   onRetryFeed: () => void;
-  onWrap: (key: string, customName?: string) => void;
-  onGitHubWrap: (username: string) => void;
+  onCancel: () => void;
+  onGitHubWrap: (username: string | null) => void;
   githubLoading: boolean;
   githubError: string;
   onOpenReels: (index: number) => void;
@@ -18,7 +19,28 @@ interface LandingProps {
   onToggleTheme: () => void;
 }
 
-export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onWrap, onGitHubWrap, githubLoading, githubError, onOpenReels, onOpenGlobe, onToggleTheme }: LandingProps) {
+const stages = [
+  'Reading GitHub activity…', 'Analyzing coding habits…', 'Discovering the developer persona…',
+  'Preparing the personalized roast…', 'Building Dev Wrapped…',
+];
+
+function LoadingWrap({ onCancel }: { onCancel: () => void }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (step === stages.length - 1) return;
+    const timer = window.setTimeout(() => setStep(step + 1), 2800);
+    return () => window.clearTimeout(timer);
+  }, [step]);
+  return (
+    <div className="landing-surface mt-3 flex items-center gap-3 rounded-xl border p-3 text-sm">
+      <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-full border-2 border-brand-pink border-r-transparent motion-safe:animate-spin" />
+      <p key={step} role="status" className="animate-fade-up font-semibold">{stages[step]}</p>
+      <button type="button" onClick={onCancel} className="ml-auto text-xs font-bold underline">Cancel</button>
+    </div>
+  );
+}
+
+export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onCancel, onGitHubWrap, githubLoading, githubError, onOpenReels, onOpenGlobe, onToggleTheme }: LandingProps) {
   const [name, setName] = useState('');
 
   return (
@@ -26,7 +48,7 @@ export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onW
       <div className="flex flex-col">
         <div className="flex items-center justify-between gap-2 md:justify-start md:gap-3">
           <span className="rounded-full bg-brand-lime px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-black">
-            Sample data
+            Public GitHub data
           </span>
           <button
             type="button"
@@ -75,12 +97,13 @@ export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onW
             {githubLoading ? 'Loading GitHub…' : 'Wrap my year'}
           </button>
         </form>
+        {githubLoading && <LoadingWrap onCancel={onCancel} />}
         {githubError && <p className="landing-muted mt-2 text-sm font-semibold" role="alert">{githubError}</p>}
       </div>
 
       <div className="flex flex-col">
         <p className="landing-section-label landing-muted mt-6 font-bold uppercase md:mt-4">
-          Or try it instantly, no typing
+          Explore a public GitHub profile
         </p>
         <div className="mt-2.5 flex flex-wrap gap-2">
           {FEATURED_KEYS.map((key) => {
@@ -88,28 +111,22 @@ export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onW
             return (
               <button
                 key={key}
-                onClick={() => onWrap(key)}
+                disabled={githubLoading}
+                title={`Wrap @${d.handle}`}
+                onClick={() => onGitHubWrap(d.handle)}
                 className="landing-surface flex items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3 text-sm font-semibold transition-colors active:scale-[0.97]"
               >
-                <span
-                  className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-xs font-black text-black"
-                  style={{ background: d.color }}
-                >
-                  {d.initials}
-                </span>
+                <GitHubAvatar handle={d.handle} className="h-8 w-8" />
                 {d.name.split(' ')[0]}
               </button>
             );
           })}
           <button
-            onClick={() => {
-              const keys = FEATURED_KEYS;
-              const k = keys[Math.floor(Math.random() * keys.length)];
-              onWrap(k);
-            }}
+            disabled={githubLoading}
+            onClick={() => onGitHubWrap(null)}
             className="landing-surface flex items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3 text-sm font-semibold transition-colors active:scale-[0.97]"
           >
-            <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-brand-pink text-xs font-black text-black">
+            <span aria-hidden="true" className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-brand-pink text-xs font-black text-black">
               ?
             </span>
             Surprise me
@@ -119,7 +136,7 @@ export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onW
 
       <div className="flex flex-col">
         <p className="landing-section-label landing-muted mt-6 font-bold uppercase md:mt-4">
-          The wrap feed<span className="md:hidden"></span>
+          The wrap feed
         </p>
         {feedError && (
           <p className="landing-muted mt-2 text-sm" role="alert">
@@ -131,38 +148,31 @@ export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onW
           <p className="landing-muted mt-2 text-sm" role="status">No wraps have been published yet.</p>
         )}
         {feed.length > 0 && (
-          <div className="landing-feed-marquee -mx-5 mt-2.5 overflow-hidden px-0 pb-3 md:mx-0 md:pb-1">
-            <div className="landing-feed-track flex w-max gap-2.5">
+          <div className="landing-feed-marquee mt-2.5 overflow-x-auto pb-3 md:pb-1">
+            <div className="landing-feed-track flex w-max gap-2.5 pr-2.5">
               {[0, 1].map((copy) =>
                 feed.map((f, idx) => (
                   <button
                     key={`${copy}-${f.name}-${idx}`}
+                    style={{ '--feed-accent': f.color } as CSSProperties}
                     onClick={() => onOpenReels(idx)}
                     tabIndex={copy === 1 ? -1 : 0}
                     aria-hidden={copy === 1 ? true : undefined}
-                    className="landing-feed-card landing-surface w-[168px] shrink-0 rounded-2xl border p-3.5 text-left active:scale-[0.97] md:w-[190px] md:p-3"
+                    className="landing-feed-card landing-surface flex shrink-0 flex-col gap-3 rounded-2xl border p-3.5 text-left active:scale-[0.98]"
                   >
-                    <span
-                      className="landing-feed-avatar mb-2.5 flex h-[38px] w-[38px] items-center justify-center rounded-full text-sm font-black text-black"
-                      style={{ background: f.color }}
-                    >
-                      {f.initials}
+                    <span className="flex w-full min-w-0 items-center gap-3">
+                      <GitHubAvatar handle={f.handle} src={f.github?.avatarUrl || f.avatarUrl} className="landing-feed-photo h-11 w-11" />
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                        <span className="landing-feed-name block font-extrabold">{f.github?.name || f.name}</span>
+                        {f.handle && <span className="landing-muted block text-xs">@{f.handle}</span>}
+                      </span>
+                      {f.you && <span className="rounded-full bg-brand-lime px-2 py-1 text-[10px] font-black text-black">YOU</span>}
+                      <span aria-hidden="true" className="landing-muted text-lg">↗</span>
                     </span>
-                    <span className="block min-w-0">
-                      <span className="landing-feed-name block truncate font-extrabold">{f.name}</span>
-                      <span className="landing-feed-metric landing-muted mt-0.5 block">
-                        {fmt(f.commits)} commits
-                      </span>
+                    <span className="landing-persona max-w-full self-start rounded-xl border px-2.5 py-1 text-xs font-extrabold [overflow-wrap:anywhere]">
+                      {f.persona}
                     </span>
-                    {f.you ? (
-                      <span className="landing-feed-badge mt-2 inline-block rounded-full bg-brand-lime px-2 py-0.5 text-[11px] font-extrabold text-black">
-                        YOU
-                      </span>
-                    ) : (
-                      <span className="landing-feed-badge landing-persona mt-2 inline-block rounded-full border px-2 py-0.5 text-[11px] font-extrabold">
-                        {f.persona}
-                      </span>
-                    )}
+                    <FeedStats person={f} />
                   </button>
                 )),
               )}
@@ -179,9 +189,9 @@ export default function Landing({ feed, feedLoading, feedError, onRetryFeed, onW
         </button>
 
         <p className="landing-about landing-muted mt-4 md:mt-3">
-          A dramatic trailer plays first, then the cards, then your Top 5s. Every
-          persona has its own lofi vibe, and the music starts on its own once you
-          tap in. Silence it anytime. Only public GitHub data ever shows.
+          Start with the trailer, swipe through your year, then explore your Top 5s.
+          Your persona sets the lofi soundtrack. Mute the host or music anytime.
+          Only public GitHub data appears here.
         </p>
       </div>
 

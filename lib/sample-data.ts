@@ -7,6 +7,10 @@ export type RoastIntensity = 'gentle' | 'honest' | 'savage';
 
 export interface DevProfile {
   source?: 'github';
+  aiGenerated?: boolean;
+  developerId?: string;
+  topRepoId?: string;
+  avatarUrl?: string;
   key: string;
   name: string;
   handle: string;
@@ -25,6 +29,7 @@ export interface DevProfile {
   issuesClosed: number;
   linesAdded: number;
   linesRemoved: number;
+  followers?: number;
   followersGained: number;
   persona: string;
   personaLine: string;
@@ -391,6 +396,11 @@ export function resolveProfile(key: string, customName?: string): DevProfile {
 }
 
 export interface FeedPerson {
+  handle?: string;
+  username?: string;
+  avatarUrl?: string;
+  personaLine?: string;
+  github?: import('./gitroulette').GameProfile;
   name: string;
   initials: string;
   color: string;

@@ -104,8 +104,9 @@ export default function TopFives({
         <br />
         <span className="gradient-text">2026</span>
       </h2>
-      <p className="mt-2 text-[15px] leading-relaxed text-neutral-300">
-        The year, ranked. Just like Spotify, but for code.
+      <p className="mt-3 text-lg font-extrabold text-brand-green [overflow-wrap:anywhere]">{profile.persona}</p>
+      <p className="mt-1 text-[15px] leading-relaxed text-neutral-300 [overflow-wrap:anywhere]">
+        {profile.personaLine}
       </p>
 
       <div className={styles.rankingGrid}>
